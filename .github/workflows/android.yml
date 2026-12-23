@@ -22,16 +22,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      # The repository uses SHA-256 Git objects. Initialize the workspace with
-      # the same object format before actions/checkout fetches the event commit.
-      - name: Initialize SHA-256 Git repository
-        shell: bash
-        run: git init --object-format=sha256 "$GITHUB_WORKSPACE"
-
       - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          persist-credentials: false
+        uses: actions/checkout@v6
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
