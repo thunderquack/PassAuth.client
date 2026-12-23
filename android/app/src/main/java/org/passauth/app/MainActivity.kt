@@ -1,6 +1,9 @@
 package org.passauth.app
 
 import android.app.Activity
+import android.provider.MediaStore
+import androidx.core.content.FileProvider
+import android.graphics.BitmapFactory
 import android.graphics.BitmapFactory
 import android.graphics.Bitmap
 import java.nio.ByteBuffer
@@ -49,6 +52,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
     private var adapter: NfcAdapter? = null
     private var busy = false
     private var mrz: MrzData? = null
+    private var pendingPhoto: File? = null
     private lateinit var status: TextView
     private lateinit var mrzView: TextView
     private lateinit var logView: TextView
@@ -195,6 +199,16 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
             try {
                 check(result.isOK) { "ultimateMRZ process: ${result.code()} ${result.phrase()}" }
                 // Do not write MRZ contents or personal data to logs.
+                if (result.numZones() > 0) {
+                    val parsed = MrzParser.parseUltimateJson(result.json())
+                    if (parsed != null) {
+                        main.post {
+                            mrz = parsed
+                            mrzView.text = "Document number: ${parsed.number}\\nBirth: ${parsed.birth}\\nExpiry: ${parsed.expiry}"
+                            status.text = "MRZ validated. Hold passport near NFC reader."
+                        }
+                    } else main.post { status.text = "MRZ found but checksum validation failed. Try again." }
+                }
                 return Pair(result.numZones() > 0, result.numZones().toInt())
             } finally { result.delete() }
         } finally {
@@ -206,53 +220,42 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
 
     private fun captureMrz() {
         try {
-            startActivityForResult(
-                scannerContract.createIntent(this, IdScanRequest(expectedDocument = ExpectedDocument.PASSPORT)),
-                MRZ_SCAN_REQUEST
-            )
-            status.text = "Scanning passport MRZ..."
+            mrz = null
+            mrzView.text = ""
+            val file = File(cacheDir, "passport-capture.jpg")
+            pendingPhoto = file
+            val uri = FileProvider.getUriForFile(this, "$packageName.files", file)
+            val intent = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
+                putExtra(MediaStore.EXTRA_OUTPUT, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            }
+            startActivityForResult(intent, CAMERA_REQUEST)
+            status.text = "Take a clear photo of the passport MRZ."
         } catch (e: Throwable) {
-            appendError("MRZ scanner launch", e)
-            status.text = "Cannot start MRZ scanner."
+            appendError("Camera launch", e)
+            status.text = "Cannot start camera."
         }
     }
-
-    @Deprecated("Uses the SDK ActivityResultContract with the native Activity host")
+    @Deprecated("Uses camera activity result")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != MRZ_SCAN_REQUEST) return
-        mrz = null
-        mrzView.text = ""
-        val result = try { scannerContract.parseResult(resultCode, data) } catch (e: Throwable) {
-            appendError("MRZ result parsing", e)
-            status.text = "MRZ scanner returned an invalid result."
+        if (requestCode != CAMERA_REQUEST) return
+        if (resultCode != RESULT_OK) {
+            status.text = "Photo cancelled."
             return
         }
-        if (result == null) {
-            status.text = "MRZ scan cancelled or returned no result."
-            appendLog("MRZ result: null; activityResultCode=$resultCode")
-            return
+        val file = pendingPhoto ?: return
+        status.text = "Recognizing passport MRZ..."
+        worker.execute {
+            try {
+                val bitmap = BitmapFactory.decodeFile(file.absolutePath) ?: error("Cannot decode camera photo")
+                val found = recognizeUltimate(bitmap)
+                if (!found.first) main.post { status.text = "MRZ not found. Try again." }
+            } catch (e: Throwable) {
+                appendError("MRZ recognition", e)
+                main.post { status.text = "MRZ recognition failed." }
+            } finally { file.delete() }
         }
-        appendLog("MRZ result: ${result.javaClass.simpleName}; documentType=${result.documentType}; country=${result.country}; warnings=${result.warnings.size}")
-        if (result !is IdScanResult.Success || result.documentType != DocumentType.ICAO_TD2) {
-            status.text = "MRZ scan unsuccessful: ${result.javaClass.simpleName}."
-            if (result is IdScanResult.Partial) appendLog("MRZ missing fields: ${result.missingFields}")
-            if (result is IdScanResult.Error) appendLog("MRZ error: ${result.reason}; stage=${result.failingStage}")
-            if (result is IdScanResult.ModelUnavailable) appendLog("MRZ model unavailable: ${result.reason}")
-            return
-        }
-        val number = result.profile.docNumber?.value?.trim()?.uppercase(Locale.ROOT)
-        val birth = result.profile.dob?.value?.let(::toMrzDate)
-        val expiry = result.profile.expiry?.value?.let(::toMrzDate)
-        mrzView.text = "Document number: ${number ?: "?"}\nDate of birth (YYMMDD): ${birth ?: "?"}\nExpiry (YYMMDD): ${expiry ?: "?"}"
-        if (number.isNullOrEmpty() || birth == null || expiry == null) {
-            status.text = "MRZ fields incomplete. Please scan again."
-            appendLog("MRZ fields incomplete (values shown on screen only).")
-            return
-        }
-        mrz = MrzData(number, birth, expiry)
-        status.text = "Passport MRZ ready. Hold passport near NFC reader."
-        appendLog("Verified TD2 MRZ acquired. Ready for NFC.")
     }
     private fun toMrzDate(value: String): String? {
         val digits = value.filter(Char::isDigit)
@@ -264,7 +267,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
     }
 
     private companion object {
-        const val MRZ_SCAN_REQUEST = 701
+        const val CAMERA_REQUEST = 702
     }
     override fun onResume() {
         super.onResume()
@@ -303,6 +306,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
                     iso, fields.number, fields.birth, fields.expiry, ::appendLog
                 )
                 appendLog("Passport read completed. Summary withheld from diagnostic log.")
+                main.post { mrzView.text = "NFC document result:\n$summary" }
                 main.post { status.text = "Local verification completed." }
             } catch (e: Throwable) {
                 appendError("NFC passport read", e)
