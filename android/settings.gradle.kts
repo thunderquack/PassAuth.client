@@ -2,6 +2,7 @@ pluginManagement {
     repositories {
         google()
         mavenCentral()
+        maven { url = uri("../third_party/idscan-sdk/build/passauth-maven") }
         gradlePluginPortal()
     }
 }
@@ -10,6 +11,7 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        maven { url = uri("../third_party/idscan-sdk/build/passauth-maven") }
         exclusiveContent {
             forRepository {
                 maven { url = uri("../third_party/idscan-sdk/vendor/maven") }
@@ -24,13 +26,6 @@ dependencyResolutionManagement {
             metadataSources { artifact() }
             content { includeModule("io.github.gmrtd", "gmrtd-android-16kb") }
         }
-    }
-}
-includeBuild("../third_party/idscan-sdk") {
-    dependencySubstitution {
-        substitute(module("com.vanspring.idscan:idscan-ui-bundled")).using(project(":idscan-ui-bundled"))
-        substitute(module("com.vanspring.idscan:idscan-core-android")).using(project(":idscan-core-android"))
-        substitute(module("com.vanspring.idscan:idscan-core")).using(project(":idscan-core"))
     }
 }
 rootProject.name = "PassAuthAndroid"
