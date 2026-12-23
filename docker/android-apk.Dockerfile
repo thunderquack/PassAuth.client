@@ -26,10 +26,12 @@ RUN git clone --branch android https://github.com/aveao/passauf.git /work/third_
 COPY android/ /work/android/
 RUN mkdir -p /work/android/app/src/main/assets/tessdata \
     && cp /work/third_party/passauf/android/app/src/main/assets/tessdata/ocrb.traineddata /work/android/app/src/main/assets/tessdata/ocrb.traineddata
+ARG PASSAUTH_CONFIG_HASH
 RUN --mount=type=secret,id=passauth_env,required=true \
     --mount=type=cache,target=/root/.gradle sed -i 's/\r$//' /work/android/gradlew \
     && chmod +x /work/android/gradlew \
     && cd /work/android \
+    && test -n "$PASSAUTH_CONFIG_HASH" \
     && set -a && . /run/secrets/passauth_env && set +a \
     && ./gradlew --no-daemon :app:assembleDebug
 RUN mkdir -p /out && cp /work/android/app/build/outputs/apk/debug/app-debug.apk /out/passauth-debug.apk
