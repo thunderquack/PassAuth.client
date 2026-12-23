@@ -16,3 +16,7 @@ See docs/ARCHITECTURE.md and AGENTS.md.
 ## License
 PassAuth is licensed under PolyForm Noncommercial License 1.0.0. Commercial use requires a separate written license from Egor Ivanov. See LICENSE and COMMERCIAL-LICENSE.md.
 
+
+## Android APK builds
+GitHub Actions builds a downloadable debug APK. For local builds run pwsh ./build-apk.ps1 (Windows) or ash ./build-apk.sh (Linux/macOS). See docs/ANDROID-BUILD.md.
+
