@@ -12,9 +12,9 @@ android {
     // Fetches from pinned upstream Git revision in docker/android-apk.Dockerfile.
     sourceSets {
         getByName("main") {
-            java.srcDir("../../../third_party/ultimateMRZ-SDK/java/android")
-            jniLibs.srcDir("../../../third_party/ultimateMRZ-SDK/binaries/android/jniLibs")
-            assets.srcDir("../../../third_party/ultimateMRZ-SDK/assets/models")
+            java.srcDir("../../third_party/ultimateMRZ-SDK/java/android")
+            jniLibs.srcDir("../../third_party/ultimateMRZ-SDK/binaries/android/jniLibs")
+            assets.srcDir("../../third_party/ultimateMRZ-SDK/assets/models")
         }
     }
 
