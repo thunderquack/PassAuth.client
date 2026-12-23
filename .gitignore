@@ -22,3 +22,5 @@ dist/
 
 # Downloaded upstream MRZ scanner sources
 /third_party/idscan-sdk/
+
+/test-data/mrz/
