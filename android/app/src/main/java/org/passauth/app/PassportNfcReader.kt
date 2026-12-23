@@ -22,7 +22,26 @@ internal object PassportNfcReader {
                 override fun transceive(
                     cla: Long, ins: Long, p1: Long, p2: Long,
                     data: ByteArray?, le: Long, encodedData: ByteArray
-                ): ByteArray = iso.transceive(encodedData)
+                ): ByteArray {
+                    // Log APDU headers and response status only. Never log command or response payloads.
+                    val command = "APDU CLA=%02X INS=%02X P1=%02X P2=%02X".format(
+                        cla and 0xFF, ins and 0xFF, p1 and 0xFF, p2 and 0xFF
+                    )
+                    return try {
+                        val response = iso.transceive(encodedData)
+                        val sw = if (response.size >= 2) {
+                            "%02X%02X".format(
+                                response[response.size - 2].toInt() and 0xFF,
+                                response[response.size - 1].toInt() and 0xFF
+                            )
+                        } else "short-response"
+                        progress("$command SW=$sw")
+                        response
+                    } catch (e: Exception) {
+                        progress("$command transport=${e.javaClass.simpleName}")
+                        throw e
+                    }
+                }
             }
             val status = object : ReaderStatus {
                 override fun status(phase: Long, dataGroup: Long) {
