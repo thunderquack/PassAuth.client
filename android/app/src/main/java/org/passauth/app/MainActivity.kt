@@ -12,6 +12,11 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import com.idscan.core.result.IdScanResult
+import com.idscan.core.result.DocumentType
+import com.idscan.ui.bundled.ExpectedDocument
+import com.idscan.ui.bundled.IdScanContract
+import com.idscan.ui.bundled.IdScanRequest
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -53,7 +58,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
         }
         layout.addView(TextView(this).apply { text = "PassAuth"; textSize = 24f })
         layout.addView(Button(this).apply {
-            text = "Scan MRZ (not yet available)"
+            text = "Scan passport MRZ"
             setOnClickListener { captureMrz() }
         })
         status = TextView(this).apply { textSize = 17f; text = "Scan MRZ before using NFC." }
@@ -102,9 +107,54 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
         appendLog("$stage: ${e.javaClass.simpleName}: ${e.message}\n${Log.getStackTraceString(e)}")
     }
 
+    private val scannerContract = IdScanContract()
+
     private fun captureMrz() {
-        status.text = "MRZ scanner is not implemented yet."
-        appendLog("MRZ scanning is unavailable until the new scanner is integrated.")
+        try {
+            startActivityForResult(
+                scannerContract.createIntent(this, IdScanRequest(expectedDocument = ExpectedDocument.PASSPORT)),
+                MRZ_SCAN_REQUEST
+            )
+            status.text = "Scanning passport MRZ..."
+        } catch (e: Throwable) {
+            appendError("MRZ scanner launch", e)
+            status.text = "Cannot start MRZ scanner."
+        }
+    }
+
+    @Deprecated("Uses the SDK ActivityResultContract with the native Activity host")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != MRZ_SCAN_REQUEST) return
+        val result = scannerContract.parseResult(resultCode, data)
+        if (result !is IdScanResult.Success || result.documentType != DocumentType.ICAO_TD3) {
+            status.text = "MRZ not verified. Please scan again."
+            appendLog("MRZ scan did not return a verified TD3 passport.")
+            return
+        }
+        val number = result.profile.docNumber?.value?.trim()?.uppercase(Locale.ROOT)
+        val birth = result.profile.dob?.value?.let(::toMrzDate)
+        val expiry = result.profile.expiry?.value?.let(::toMrzDate)
+        if (number.isNullOrEmpty() || birth == null || expiry == null) {
+            status.text = "MRZ fields incomplete. Please scan again."
+            return
+        }
+        mrz = MrzData(number, birth, expiry)
+        status.text = "Passport MRZ ready. Hold passport near NFC reader."
+        appendLog("Verified TD3 MRZ acquired. Ready for NFC.")
+    }
+
+    private fun toMrzDate(value: String): String? {
+        val digits = value.filter(Char::isDigit)
+        return when (digits.length) {
+            8 -> digits.substring(2)
+            6 -> digits
+            else -> null
+        }
+    }
+
+    private companion object {
+        const val MRZ_SCAN_REQUEST = 701
     }
     override fun onResume() {
         super.onResume()

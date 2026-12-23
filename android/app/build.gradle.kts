@@ -26,6 +26,7 @@ android {
 dependencies {
     implementation("io.github.gmrtd:gmrtd-android-16kb:1.12.0@aar")
     implementation("androidx.core:core:1.15.0")
+    implementation("com.vanspring.idscan:idscan-ui-bundled:1.0.0-SNAPSHOT")
 }
 val verifyGmrtd by tasks.registering {
     doLast {

@@ -1,4 +1,4 @@
-FROM eclipse-temurin:17-jdk AS builder
+FROM eclipse-temurin:21-jdk AS builder
 
 ARG DEBIAN_FRONTEND=noninteractive
 ARG ANDROID_CMDLINE_TOOLS_ZIP=commandlinetools-linux-13114758_latest.zip
@@ -6,7 +6,7 @@ ENV ANDROID_SDK_ROOT=/opt/android-sdk
 ENV ANDROID_HOME=/opt/android-sdk
 ENV PATH="/opt/android-sdk/cmdline-tools/latest/bin:/opt/android-sdk/platform-tools:${PATH}"
 
-RUN apt-get update && apt-get install -y --no-install-recommends wget unzip ca-certificates \
+RUN apt-get update && apt-get install -y --no-install-recommends wget unzip git ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 RUN mkdir -p /opt/android-sdk/cmdline-tools \
     && wget -q "https://dl.google.com/android/repository/${ANDROID_CMDLINE_TOOLS_ZIP}" -O /tmp/tools.zip \
@@ -17,6 +17,8 @@ RUN yes | sdkmanager --licenses >/dev/null \
     && sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
 
 WORKDIR /work
+RUN git clone --filter=blob:none https://github.com/vsindustries/idscan-sdk.git /work/idscan-sdk && cd /work/idscan-sdk && git checkout 17ed8b27f9422b28648ea882bf303e6dad15bc65
+RUN --mount=type=cache,target=/root/.gradle cd /work/idscan-sdk && chmod +x gradlew && ./gradlew --no-daemon --no-configuration-cache downloadModels
 COPY android/ /work/android/
 RUN --mount=type=cache,target=/root/.gradle sed -i 's/\r$//' /work/android/gradlew \
     && chmod +x /work/android/gradlew \
