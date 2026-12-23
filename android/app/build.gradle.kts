@@ -21,3 +21,7 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
 }
+
+dependencies {
+    implementation("io.github.gmrtd:gmrtd-android-16kb:1.12.0@aar")
+}

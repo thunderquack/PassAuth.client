@@ -18,7 +18,7 @@ RUN yes | sdkmanager --licenses >/dev/null \
 
 WORKDIR /work
 COPY android/ /work/android/
-RUN sed -i 's/\r$//' /work/android/gradlew \
+RUN --mount=type=cache,target=/root/.gradle sed -i 's/\r$//' /work/android/gradlew \
     && chmod +x /work/android/gradlew \
     && cd /work/android \
     && ./gradlew --no-daemon :app:assembleDebug
