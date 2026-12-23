@@ -4,7 +4,6 @@ import android.app.Activity
 import android.provider.MediaStore
 import androidx.core.content.FileProvider
 import android.graphics.BitmapFactory
-import android.graphics.BitmapFactory
 import android.graphics.Bitmap
 import java.nio.ByteBuffer
 import org.doubango.ultimateMrz.Sdk.UltMrzSdkEngine
