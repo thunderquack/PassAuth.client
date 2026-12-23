@@ -236,7 +236,14 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
                     iso, fields.number, fields.birth, fields.expiry, ::appendLog
                 )
                 appendLog("Passport read completed. Summary withheld from diagnostic log.")
-                main.post { resultView.show(document) }
+                val portrait = try {
+                    PassportImageDecoder.decode(document)
+                } catch (e: Exception) {
+                    appendLog("Portrait decoding failed: " + e.javaClass.simpleName)
+                    null
+                }
+                appendLog("Portrait decoded: " + (portrait != null) + "; format: " + document.photoMime)
+                main.post { resultView.show(document, portrait) }
                 main.post { status.text = "Passport data read. Authenticity not yet verified." }
             } catch (e: Throwable) {
                 appendError("NFC passport read", e)

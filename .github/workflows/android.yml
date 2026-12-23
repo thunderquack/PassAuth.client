@@ -5,12 +5,12 @@ on:
     branches: [master, main]
     paths:
       - 'android/**'
-      - 'android-apk.Dockerfile'
+      - 'docker/android-apk.Dockerfile'
       - '.github/workflows/android.yml'
   pull_request:
     paths:
       - 'android/**'
-      - 'android-apk.Dockerfile'
+      - 'docker/android-apk.Dockerfile'
       - '.github/workflows/android.yml'
   workflow_dispatch:
 
@@ -41,7 +41,7 @@ jobs:
         run: |
           mkdir -p dist/android-apk
           docker buildx build \
-            --file android-apk.Dockerfile \
+            --file docker/android-apk.Dockerfile \
             --target export \
             --output type=local,dest=dist/android-apk \
             --progress=plain \

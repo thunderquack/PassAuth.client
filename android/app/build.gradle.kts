@@ -38,6 +38,7 @@ dependencies {
     implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")
     implementation("org.jmrtd:jmrtd:0.8.11")
     implementation("net.sf.scuba:scuba-sc-android:0.0.27")
+    implementation("io.github.michaldvorak-gemalto:jp2-android:1.1.0")
     implementation("androidx.core:core:1.15.0")
     implementation("androidx.activity:activity:1.10.1")
 }

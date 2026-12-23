@@ -1,7 +1,7 @@
 package org.passauth.app
 
 import android.content.Context
-import android.graphics.BitmapFactory
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -63,7 +63,7 @@ internal class PassportResultView(context: Context) : LinearLayout(context) {
         })
     }
 
-    fun show(document: PassportDocument) {
+    fun show(document: PassportDocument, bitmap: Bitmap?) {
         rows.removeAllViews()
         document.fields.forEachIndexed { index, (label, value) ->
             val row = LinearLayout(context).apply {
@@ -77,7 +77,6 @@ internal class PassportResultView(context: Context) : LinearLayout(context) {
             row.addView(text(value.ifBlank { "Not specified" }, 16f, Color.rgb(23, 38, 63), true))
             rows.addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         }
-        val bitmap = document.photo?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
         if (bitmap != null) {
             photo.setImageBitmap(bitmap)
             photoNote.text = "Portrait from passport chip"
