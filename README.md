@@ -20,3 +20,7 @@ PassAuth is licensed under PolyForm Noncommercial License 1.0.0. Commercial use 
 ## Android APK builds
 GitHub Actions builds a downloadable debug APK. For local builds run pwsh ./build-apk.ps1 (Windows) or ash ./build-apk.sh (Linux/macOS). See docs/ANDROID-BUILD.md.
 
+
+## Docker APK build (no local SDK required)
+Run pwsh ./build-apk-docker.ps1 on Windows or ash ./build-apk-docker.sh on Linux. Output: dist/android-apk/out/passauth-debug.apk.
+
