@@ -9,7 +9,15 @@ import org.jmrtd.lds.PACEInfo
 import org.jmrtd.lds.icao.DG1File
 import org.jmrtd.lds.icao.DG2File
 import org.jmrtd.lds.SODFile
-import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+
+internal data class PassportDocument(
+    val fields: List<Pair<String, String>>,
+    val photo: ByteArray?,
+    val photoMime: String?,
+    val accessProtocol: String,
+    val faceCount: Int
+)
 
 internal object PassportNfcReader {
     fun read(
@@ -18,7 +26,7 @@ internal object PassportNfcReader {
         birth: String,
         expiry: String,
         progress: (String) -> Unit
-    ): String {
+    ): PassportDocument {
         iso.timeout = 15000
         val cardService = CardService.getInstance(iso)
         val service = PassportService(
@@ -63,17 +71,32 @@ internal object PassportNfcReader {
             progress("Reading EF.SOD.")
             val sod = SODFile(service.getInputStream(PassportService.EF_SOD))
             val faceCount = dg2.faceInfos.sumOf { it.faceImageInfos.size }
-            progress("DG1, DG2 and EF.SOD read. Passive authentication not yet implemented.")
-            return JSONObject()
-                .put("nfcRead", true)
-                .put("accessProtocol", if (paceSucceeded) "PACE" else "BAC")
-                .put("dg1Read", dg1.mrzInfo != null)
-                .put("faceImageCount", faceCount)
-                .put("sodRead", sod.docSigningCertificate != null)
-                .put("passiveAuthentication", "NOT_IMPLEMENTED")
-                .put("chipAuthentication", "NOT_IMPLEMENTED")
-                .put("verified", false)
-                .toString(2)
+            val image = dg2.faceInfos.firstOrNull()?.faceImageInfos?.firstOrNull()
+            val photo = image?.let { face ->
+                val output = ByteArrayOutputStream()
+                face.imageInputStream.use { input -> input.copyTo(output) }
+                output.toByteArray()
+            }
+            val info = dg1.mrzInfo
+            progress("DG1, DG2 and EF.SOD read.")
+            progress("Cryptographic verification not yet implemented.")
+            return PassportDocument(
+                fields = listOf(
+                    "Surname" to info.primaryIdentifier.replace("<", " ").trim(),
+                    "Given names" to info.secondaryIdentifier.replace("<", " ").trim(),
+                    "Document number" to info.documentNumber,
+                    "Nationality" to info.nationality,
+                    "Date of birth" to info.dateOfBirth,
+                    "Sex" to info.gender.toString(),
+                    "Date of expiry" to info.dateOfExpiry,
+                    "Issuing state" to info.issuingState,
+                    "Document type" to info.documentCode
+                ),
+                photo = photo,
+                photoMime = image?.mimeType,
+                accessProtocol = if (paceSucceeded) "PACE" else "BAC",
+                faceCount = faceCount
+            )
         } finally {
             service.close()
         }

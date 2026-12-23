@@ -36,6 +36,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
     private var mrz: MrzData? = null
     private var pendingPhoto: File? = null
     private lateinit var status: TextView
+    private lateinit var resultView: PassportResultView
     private lateinit var mrzView: TextView
     private lateinit var logView: TextView
     private lateinit var scroll: ScrollView
@@ -58,15 +59,19 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
             orientation = LinearLayout.VERTICAL
             setPadding(32, 36, 32, 32)
         }
-        layout.addView(TextView(this).apply { text = "PassAuth"; textSize = 24f })
+        layout.setBackgroundColor(android.graphics.Color.rgb(246, 248, 252))
+        layout.addView(TextView(this).apply { text = "PassAuth"; textSize = 28f; setTextColor(android.graphics.Color.rgb(23, 38, 63)); setTypeface(null, android.graphics.Typeface.BOLD) })
         layout.addView(Button(this).apply {
             text = "Scan passport MRZ"
             setOnClickListener { captureMrz() }
         })
         status = TextView(this).apply { textSize = 17f; text = "Scan MRZ before using NFC." }
+        status.setPadding(0, 12, 0, 12)
         layout.addView(status)
         mrzView = TextView(this).apply { textSize = 15f; setTextIsSelectable(true) }
         layout.addView(mrzView)
+        resultView = PassportResultView(this)
+        layout.addView(resultView, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 20; bottomMargin = 20 })
         layout.addView(Button(this).apply {
             text = "Copy diagnostic log"
             setOnClickListener {
@@ -97,13 +102,13 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
             val time = SimpleDateFormat("HH:mm:ss.SSS", Locale.ROOT).format(Date())
             logBuffer.append(time).append("  ").append(message).append('\n')
             logView.text = logBuffer.toString()
-            scroll.post { scroll.fullScroll(ScrollView.FOCUS_DOWN) }
+
         }
     }
 
     private fun appendError(stage: String, e: Throwable) {
-        Log.e("PassAuth", stage, e)
-        appendLog("$stage: ${e.javaClass.simpleName}: ${e.message}\n${Log.getStackTraceString(e)}")
+        Log.e("PassAuth", stage + ": " + e.javaClass.simpleName)
+        appendLog(stage + ": " + e.javaClass.simpleName)
     }
 
     private fun recognizePassauf(bitmap: Bitmap): Pair<Boolean, Int> {
@@ -117,7 +122,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
             for ((index, image) in attempts.withIndex()) {
                 val lines = recognizer.recognize(image)
                 appendLog("passauf OCR-B attempt=$index image=${image.width}x${image.height} lines=${lines.size}")
-                lines.forEachIndexed { n, line -> appendLog("passauf raw line ${n + 1}: $line") }
+                // Do not write MRZ contents to diagnostics.
                 found += lines.size
                 val parsed = MrzParser.parse(lines.joinToString("\n"))
                 if (parsed != null) {
@@ -146,6 +151,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
         }
         try {
             mrz = null
+            resultView.clear()
             mrzView.text = ""
             val file = File(cacheDir, "passport-capture.jpg")
             pendingPhoto = file
@@ -226,12 +232,12 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
         status.text = "Reading passport..."
         worker.execute {
             try {
-                val summary = PassportNfcReader.read(
+                val document = PassportNfcReader.read(
                     iso, fields.number, fields.birth, fields.expiry, ::appendLog
                 )
                 appendLog("Passport read completed. Summary withheld from diagnostic log.")
-                main.post { mrzView.text = "NFC document result:\n$summary" }
-                main.post { status.text = "Local verification completed." }
+                main.post { resultView.show(document) }
+                main.post { status.text = "Passport data read. Authenticity not yet verified." }
             } catch (e: Throwable) {
                 appendError("NFC passport read", e)
                 main.post { status.text = "Verification failed. See log below." }
