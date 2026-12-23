@@ -14,6 +14,11 @@ $env:ANDROID_HOME = $sdkCandidates[0]
 if (-not (Get-Command java -ErrorAction SilentlyContinue) -and -not $env:JAVA_HOME) {
     throw 'JDK 17 not found. Install JDK 17 or set JAVA_HOME.'
 }
+$envFile = Join-Path $root '.env'
+if (-not (Test-Path $envFile)) { throw 'Missing .env. Copy .env.example to .env.' }
+$line = Get-Content $envFile | Where-Object { $_ -match '^PASSAUTH_BACKEND_URL=' } | Select-Object -Last 1
+if (-not $line) { throw 'PASSAUTH_BACKEND_URL is missing in .env.' }
+$env:PASSAUTH_BACKEND_URL = ($line -split '=', 2)[1].Trim()
 Push-Location $android
 try {
     & .\gradlew.bat --no-daemon :app:assembleDebug

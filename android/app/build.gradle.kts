@@ -8,7 +8,17 @@ plugins {
 android {
     namespace = "org.passauth.app"
     compileSdk = 37
+    val backendUrl = providers.environmentVariable("PASSAUTH_BACKEND_URL").orNull
+        ?: error("PASSAUTH_BACKEND_URL is required. Set it in the local .env file.")
+    require(backendUrl.startsWith("https://") && backendUrl.length > "https://".length) {
+        "PASSAUTH_BACKEND_URL must be an HTTPS URL."
+    }
+    val normalizedBackendUrl = backendUrl.trimEnd('/')
+    buildFeatures {
+        buildConfig = true
+    }
     defaultConfig {
+        buildConfigField("String", "PASSAUTH_BACKEND_URL", "\"$normalizedBackendUrl\"")
         applicationId = "org.passauth.app"
         minSdk = 26
         targetSdk = 35
