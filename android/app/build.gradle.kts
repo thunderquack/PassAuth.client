@@ -26,6 +26,8 @@ android {
 
 dependencies {
     implementation("io.github.gmrtd:gmrtd-android-16kb:1.12.0@aar")
+    implementation("com.google.mlkit:text-recognition:16.0.1")
+    implementation("androidx.core:core:1.15.0")
 }
 val verifyGmrtd by tasks.registering {
     doLast {
