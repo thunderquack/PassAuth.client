@@ -22,6 +22,9 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.UUID
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -92,10 +95,55 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
             appendLog("Previous crash:\n" + it.readText())
             it.delete()
         }
+        handleLaunchIntent(intent)
         appendLog("App started. NFC available: ${adapter != null}, enabled: ${adapter?.isEnabled == true}")
 
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleLaunchIntent(intent)
+    }
+
+    private fun handleLaunchIntent(launchIntent: Intent?) {
+        val uri = launchIntent?.data ?: return
+        if (uri.scheme != "passauth" || uri.host != "scan") return
+        val sessionId = try {
+            UUID.fromString(uri.getQueryParameter("session") ?: "")
+        } catch (_: IllegalArgumentException) {
+            appendLog("Invalid session identifier.")
+            return
+        }
+        status.text = "Connecting to PassAuth server..."
+        worker.execute {
+            try {
+                val url = URL(BuildConfig.PASSAUTH_BACKEND_URL +
+                    "/api/sessions/$sessionId/connect")
+                val connection = url.openConnection() as HttpURLConnection
+                try {
+                    connection.requestMethod = "POST"
+                    connection.connectTimeout = 10000
+                    connection.readTimeout = 10000
+                    connection.instanceFollowRedirects = false
+                    val code = connection.responseCode
+                    main.post {
+                        status.text = when (code) {
+                            204 -> "Connected to PassAuth session."
+                            404 -> "Session not found or expired."
+                            else -> "Server connection failed (HTTP $code)."
+                        }
+                    }
+                    appendLog("Session connection HTTP $code")
+                } finally {
+                    connection.disconnect()
+                }
+            } catch (e: Exception) {
+                main.post { status.text = "Cannot connect to PassAuth server." }
+                appendLog("Session connection error: " + e.javaClass.simpleName)
+            }
+        }
+    }
     private fun appendLog(message: String) {
         Log.i("PassAuth", message)
         main.post {
