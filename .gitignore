@@ -24,3 +24,5 @@ dist/
 /third_party/idscan-sdk/
 
 /test-data/mrz/
+
+/.android-test-sdk/
