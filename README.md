@@ -1,26 +1,18 @@
 # PassAuth
 
-Telegram Serverless + vanilla JS Mini App + Kotlin Android companion application.
+PassAuth consists of a native Android passport scanner and a planned internet-accessible ASP.NET Core 11 verification backend.
 
-Flow: Mini App calls createSession on Telegram Serverless, then directly opens passauth://scan?session=<id>. Android reads the ID but scanning and secure result delivery remain unimplemented.
+- `android/`: MRZ recognition, NFC access, PACE/BAC and passport data acquisition.
+- `backend/` (planned): independent Passive Authentication and Chip Authentication verification, session management and HTTPS API.
 
-## Setup
-1. Enable Serverless for your bot in @BotFather.
-2. Run npm install and npx tgcloud login locally using the separate CLI token.
-3. Run npx tgcloud push and then npx tgcloud migrate. Register the displayed Mini App HTTPS URL in @BotFather.
-4. Open android/ in Android Studio and install the app.
+No Telegram bot, Mini App or Telegram Serverless integration is used.
 
-No deployment has been performed. There is no passport authentication yet.
-See docs/ARCHITECTURE.md and AGENTS.md.
+The Android app currently reads passport data but does not prove document authenticity. Never treat NFC reading or client-side status as cryptographic verification.
+
+## Android APK
+
+Build with `pwsh ./build-apk-docker.ps1` on Windows or `./build-apk-docker.sh` on Linux. See `docs/ANDROID-BUILD.md`.
 
 ## License
-PassAuth is licensed under PolyForm Noncommercial License 1.0.0. Commercial use requires a separate written license from Egor Ivanov. See LICENSE and COMMERCIAL-LICENSE.md.
 
-
-## Android APK builds
-GitHub Actions builds a downloadable debug APK. For local builds run pwsh ./build-apk.ps1 (Windows) or ash ./build-apk.sh (Linux/macOS). See docs/ANDROID-BUILD.md.
-
-
-## Docker APK build (no local SDK required)
-Run pwsh ./build-apk-docker.ps1 on Windows or ash ./build-apk-docker.sh on Linux. Output: dist/android-apk/out/passauth-debug.apk.
-
+PolyForm Noncommercial License 1.0.0. Commercial use requires a separate license. See LICENSE and COMMERCIAL-LICENSE.md.

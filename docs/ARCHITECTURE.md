@@ -1,11 +1,13 @@
 # Architecture
 
-1. Mini App creates a pending five-minute session on Telegram Serverless, bound to a verified Telegram user.
-2. Mini App directly launches the Android companion through passauth://scan?session=<opaque-id>.
-3. Android will later capture MRZ, read the chip over NFC, verify EF.SOD and trusted CSCA path, and perform AA or CA when available.
-4. Android -> Mini App secure result return: NOT IMPLEMENTED. An Android deep link cannot invoke JavaScript inside an existing Telegram WebView.
-5. Future relying-party callback: NOT IMPLEMENTED.
+1. Android scans MRZ and opens the passport NFC chip using PACE or BAC.
+2. Android reads original EF.SOD, DG1, DG2 and optional DG14/DG15 bytes.
+3. A future ASP.NET Core 11 backend receives passport evidence over HTTPS, verifies SOD signature and signed data group hashes against trusted CSCA anchors.
+4. Where supported, backend-controlled Chip Authentication establishes a cryptographic proof of a genuine chip. Android must not be trusted to assert CA success.
+5. Backend alone determines the final verification result, with session binding and replay protection.
 
-The session ID is a correlation value, not an authorization credential. Never put passport data or signed assertions into a URI. Client-supplied status is untrusted. There is no successful verification state in the scaffold.
+Backend API, cryptographic verification and secure Android transport are not implemented yet.
+No Telegram components are part of the system.
 
-A production app should use verified HTTPS Android App Links instead of a custom URI scheme. MRZ and NFC access are not evidence of authenticity, and chip authenticity is not the same as holder identification.
+Do not log, place in URLs or otherwise expose passport numbers, MRZ, DG data, biometrics, credentials or session secrets.
+Chip authenticity does not by itself establish the identity of the human presenting the passport.
