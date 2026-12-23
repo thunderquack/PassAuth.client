@@ -10,6 +10,12 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        exclusiveContent {
+            forRepository {
+                maven { url = uri("../third_party/idscan-sdk/vendor/maven") }
+            }
+            filter { includeModule("cz.adaptech.tesseract4android", "tesseract4android") }
+        }
         ivy {
             url = uri("https://github.com/gmrtd/gmrtd/releases/download")
             patternLayout {
