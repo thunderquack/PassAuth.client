@@ -14,7 +14,7 @@ RUN mkdir -p /opt/android-sdk/cmdline-tools \
     && mv /opt/android-sdk/cmdline-tools/cmdline-tools /opt/android-sdk/cmdline-tools/latest \
     && rm /tmp/tools.zip
 RUN yes | sdkmanager --licenses >/dev/null \
-    && sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+    && sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
 
 WORKDIR /work
 COPY android/ /work/android/
