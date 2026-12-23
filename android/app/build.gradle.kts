@@ -1,4 +1,3 @@
-import java.security.MessageDigest
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -17,6 +16,11 @@ android {
         versionName = "0.1.0"
     }
 
+    packaging {
+        resources {
+            excludes += setOf("META-INF/LICENSE.md", "META-INF/NOTICE.md")
+        }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -32,27 +36,8 @@ kotlin {
 
 dependencies {
     implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")
-    implementation("io.github.gmrtd:gmrtd-android-16kb:1.12.0@aar")
+    implementation("org.jmrtd:jmrtd:0.8.11")
+    implementation("net.sf.scuba:scuba-sc-android:0.0.27")
     implementation("androidx.core:core:1.15.0")
     implementation("androidx.activity:activity:1.10.1")
 }
-val verifyGmrtd by tasks.registering {
-    doLast {
-        val aar = configurations.getByName("debugRuntimeClasspath")
-            .resolvedConfiguration.resolvedArtifacts
-            .first { it.moduleVersion.id.group == "io.github.gmrtd" &&
-                     it.name == "gmrtd-android-16kb" }.file
-        val expected = "10dd6a87445cecd02ae7355258eb1b43de7e76b6e3a0f550ff6ec1811ca07f3f"
-        val actual = MessageDigest.getInstance("SHA-256")
-            .digest(aar.readBytes()).joinToString("") { "%02x".format(it) }
-        check(actual == expected) { "gmrtd AAR checksum mismatch: $actual" }
-    }
-}
-
-tasks.named("preBuild") {
-    dependsOn(verifyGmrtd)
-}
-
-
-
-

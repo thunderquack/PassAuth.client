@@ -1,10 +1,15 @@
 package org.passauth.app
 
 import android.nfc.tech.IsoDep
-import io.github.gmrtd.mobile.Mobile
-import io.github.gmrtd.mobile.ReaderStatus
-import io.github.gmrtd.mobile.Transceiver
-import java.security.SecureRandom
+import net.sf.scuba.smartcards.CardService
+import org.jmrtd.BACKey
+import org.jmrtd.PassportService
+import org.jmrtd.lds.CardAccessFile
+import org.jmrtd.lds.PACEInfo
+import org.jmrtd.lds.icao.DG1File
+import org.jmrtd.lds.icao.DG2File
+import org.jmrtd.lds.SODFile
+import org.json.JSONObject
 
 internal object PassportNfcReader {
     fun read(
@@ -14,47 +19,63 @@ internal object PassportNfcReader {
         expiry: String,
         progress: (String) -> Unit
     ): String {
-        iso.connect()
+        iso.timeout = 15000
+        val cardService = CardService.getInstance(iso)
+        val service = PassportService(
+            cardService,
+            PassportService.NORMAL_MAX_TRANCEIVE_LENGTH,
+            PassportService.DEFAULT_MAX_BLOCKSIZE,
+            false,
+            false
+        )
         try {
-            iso.timeout = 10000
-            val password = Mobile.newPasswordMrzi(number, birth, expiry)
-            val transport = object : Transceiver {
-                override fun transceive(
-                    cla: Long, ins: Long, p1: Long, p2: Long,
-                    data: ByteArray?, le: Long, encodedData: ByteArray
-                ): ByteArray {
-                    // Log APDU headers and response status only. Never log command or response payloads.
-                    val command = "APDU CLA=%02X INS=%02X P1=%02X P2=%02X".format(
-                        cla and 0xFF, ins and 0xFF, p1 and 0xFF, p2 and 0xFF
-                    )
-                    return try {
-                        val response = iso.transceive(encodedData)
-                        val sw = if (response.size >= 2) {
-                            "%02X%02X".format(
-                                response[response.size - 2].toInt() and 0xFF,
-                                response[response.size - 1].toInt() and 0xFF
-                            )
-                        } else "short-response"
-                        progress("$command SW=$sw")
-                        response
-                    } catch (e: Exception) {
-                        progress("$command transport=${e.javaClass.simpleName}")
-                        throw e
-                    }
-                }
+            service.open()
+            val key = BACKey(number, birth, expiry)
+            val paceInfos = try {
+                progress("Reading EF.CardAccess for PACE discovery.")
+                CardAccessFile(service.getInputStream(PassportService.EF_CARD_ACCESS))
+                    .securityInfos.filterIsInstance<PACEInfo>()
+            } catch (e: net.sf.scuba.smartcards.CardServiceException) {
+                // Some BAC-only passports deny unauthenticated EF.CardAccess reads.
+                progress("EF.CardAccess unavailable: ${e.javaClass.simpleName}; trying BAC.")
+                emptyList()
             }
-            val status = object : ReaderStatus {
-                override fun status(phase: Long, dataGroup: Long) {
-                    progress("Reading: phase $phase" + if (dataGroup > 0) ", DG$dataGroup" else "")
-                }
+            var paceSucceeded = false
+            if (paceInfos.isNotEmpty()) {
+                val info = paceInfos.first()
+                progress("PACE advertised; authenticating.")
+                // A failed advertised PACE exchange is not silently downgraded to BAC.
+                service.doPACE(key, info.objectIdentifier, PACEInfo.toParameterSpec(info.parameterId), null)
+                paceSucceeded = true
+                progress("PACE succeeded.")
             }
-            val reader = Mobile.newReader(status, transport)
-            reader.requireAuthenticDocument()
-            val challenge = ByteArray(8).also { SecureRandom().nextBytes(it) }
-            reader.withAAChallenge(challenge)
-            return String(reader.readDocument(password, byteArrayOf(), byteArrayOf()).summaryJson())
+            service.sendSelectApplet(paceSucceeded)
+            if (!paceSucceeded) {
+                progress("Authenticating with BAC.")
+                service.doBAC(key)
+                progress("BAC succeeded.")
+            }
+
+            progress("Reading DG1.")
+            val dg1 = DG1File(service.getInputStream(PassportService.EF_DG1))
+            progress("Reading DG2.")
+            val dg2 = DG2File(service.getInputStream(PassportService.EF_DG2))
+            progress("Reading EF.SOD.")
+            val sod = SODFile(service.getInputStream(PassportService.EF_SOD))
+            val faceCount = dg2.faceInfos.sumOf { it.faceImageInfos.size }
+            progress("DG1, DG2 and EF.SOD read. Passive authentication not yet implemented.")
+            return JSONObject()
+                .put("nfcRead", true)
+                .put("accessProtocol", if (paceSucceeded) "PACE" else "BAC")
+                .put("dg1Read", dg1.mrzInfo != null)
+                .put("faceImageCount", faceCount)
+                .put("sodRead", sod.docSigningCertificate != null)
+                .put("passiveAuthentication", "NOT_IMPLEMENTED")
+                .put("chipAuthentication", "NOT_IMPLEMENTED")
+                .put("verified", false)
+                .toString(2)
         } finally {
-            iso.close()
+            service.close()
         }
     }
 }

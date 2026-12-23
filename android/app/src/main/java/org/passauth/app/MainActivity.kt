@@ -22,7 +22,6 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import io.github.gmrtd.mobile.Mobile
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -89,12 +88,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
             it.delete()
         }
         appendLog("App started. NFC available: ${adapter != null}, enabled: ${adapter?.isEnabled == true}")
-        worker.execute {
-            try {
-                Mobile.preloadCscaCertPool()
-                appendLog("CSCA certificate pool loaded.")
-            } catch (e: Throwable) { appendError("CSCA initialization", e) }
-        }
+
     }
 
     private fun appendLog(message: String) {
