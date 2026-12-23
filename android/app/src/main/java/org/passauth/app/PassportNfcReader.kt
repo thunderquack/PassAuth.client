@@ -21,7 +21,7 @@ internal object PassportNfcReader {
             val transport = object : Transceiver {
                 override fun transceive(
                     cla: Long, ins: Long, p1: Long, p2: Long,
-                    data: ByteArray, le: Long, encodedData: ByteArray
+                    data: ByteArray?, le: Long, encodedData: ByteArray
                 ): ByteArray = iso.transceive(encodedData)
             }
             val status = object : ReaderStatus {
