@@ -24,7 +24,8 @@ RUN git clone --branch android https://github.com/aveao/passauf.git /work/third_
     && cd /work/third_party/passauf \
     && git checkout --detach "${PASSAUF_COMMIT}"
 COPY android/ /work/android/
-RUN cp /work/third_party/passauf/android/app/src/main/assets/tessdata/ocrb.traineddata /work/android/app/src/main/assets/tessdata/ocrb.traineddata
+RUN mkdir -p /work/android/app/src/main/assets/tessdata \
+    && cp /work/third_party/passauf/android/app/src/main/assets/tessdata/ocrb.traineddata /work/android/app/src/main/assets/tessdata/ocrb.traineddata
 RUN --mount=type=cache,target=/root/.gradle sed -i 's/\r$//' /work/android/gradlew \
     && chmod +x /work/android/gradlew \
     && cd /work/android \
