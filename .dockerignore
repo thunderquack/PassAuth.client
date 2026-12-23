@@ -10,4 +10,4 @@ android/local.properties
 android/.idea/
 dist/
 
-third_party/idscan-sdk/
+third_party/

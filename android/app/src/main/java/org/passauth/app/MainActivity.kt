@@ -3,24 +3,10 @@ package org.passauth.app
 import android.app.Activity
 import android.Manifest
 import android.content.pm.PackageManager
-import android.os.Build
 import android.provider.MediaStore
 import androidx.core.content.FileProvider
 import android.graphics.BitmapFactory
 import android.graphics.Bitmap
-import java.nio.ByteBuffer
-import org.doubango.ultimateMrz.Sdk.UltMrzSdkEngine
-import org.doubango.ultimateMrz.Sdk.ULTMRZ_SDK_IMAGE_TYPE
-import com.idscan.core.IdScanConfig
-import com.idscan.core.IdScanProcessor
-import com.idscan.core.android.createAsync
-import com.idscan.core.android.process
-import com.idscan.core.pipeline.ScanSide
-import kotlinx.coroutines.runBlocking
-import android.net.Uri
-import io.lightine.tessera.mrz.camera.SavedImageMrzReader
-import io.lightine.tessera.mrz.camera.SavedImageReadingAcknowledgement
-import io.lightine.tessera.mrz.camera.mlKitSavedImageRecognizer
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -32,11 +18,6 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
-import com.idscan.core.result.IdScanResult
-import com.idscan.core.result.DocumentType
-import com.idscan.ui.bundled.ExpectedDocument
-import com.idscan.ui.bundled.IdScanContract
-import com.idscan.ui.bundled.IdScanRequest
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -73,51 +54,6 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
             previousHandler?.uncaughtException(thread, error)
         }
         adapter = NfcAdapter.getDefaultAdapter(this)
-        intent.getStringExtra("ultimate_test_file")?.let { name ->
-            worker.execute {
-                try {
-                    val bitmap = BitmapFactory.decodeFile(File(filesDir, name).absolutePath)
-                        ?: error("Cannot decode JPEG: $name")
-                    val result = recognizeUltimate(bitmap)
-                    Log.i("ULTIMATE_TEST", "RESULT file=$name success=${result.first} zones=${result.second}")
-                } catch (e: Throwable) { Log.e("ULTIMATE_TEST", "FAILED file=$name", e) }
-            }
-        }
-        intent.getStringExtra("tessera_test_file")?.let { name ->
-            worker.execute {
-                try {
-                    val ack = SavedImageReadingAcknowledgement()
-                    val reader = SavedImageMrzReader(
-                        acknowledgement = ack,
-                        recognizer = mlKitSavedImageRecognizer(ack, this@MainActivity),
-                        tolerant = true,
-                    )
-                    try {
-                        val result = runBlocking { reader.read(Uri.fromFile(File(filesDir, name))) }
-                        Log.i("TESSERA_TEST", "RESULT file=$name scan=${result.scan} candidates=${result.candidates.size}")
-                    } finally { reader.close() }
-                } catch (e: Throwable) { Log.e("TESSERA_TEST", "FAILED file=$name", e) }
-            }
-        }
-        intent.getStringExtra("mrz_test_file")?.let { name ->
-            worker.execute {
-                try {
-                    val bitmap = BitmapFactory.decodeFile(File(filesDir, name).absolutePath)
-                        ?: error("Cannot decode JPEG: $name")
-                    Log.i("MRZ_TEST", "START file=$name size=${bitmap.width}x${bitmap.height}")
-                    runBlocking {
-                        val processor = IdScanProcessor.createAsync(this@MainActivity, IdScanConfig.headless())
-                        try {
-                            val result = processor.process(bitmap, ScanSide.BACK)
-                            Log.i("MRZ_TEST", "RESULT file=$name type=${result.javaClass.simpleName} documentType=${result.documentType} country=${result.country} warnings=${result.warnings.map { it.javaClass.simpleName }}")
-                            if (result is IdScanResult.Partial) Log.i("MRZ_TEST", "MISSING file=$name fields=${result.missingFields}")
-                            if (result is IdScanResult.Error) Log.i("MRZ_TEST", "ERROR file=$name reason=${result.reason} stage=${result.failingStage}")
-                            if (result is IdScanResult.ModelUnavailable) Log.i("MRZ_TEST", "MODEL file=$name reason=${result.reason}")
-                        } finally { processor.close() }
-                    }
-                } catch (e: Throwable) { Log.e("MRZ_TEST", "FAILED file=$name", e) }
-            }
-        }
         scroll = ScrollView(this)
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -209,56 +145,6 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
             recognizer.close()
         }
     }
-    private fun recognizeUltimate(bitmap: Bitmap): Pair<Boolean, Int> {
-        val init = UltMrzSdkEngine.init(assets)
-        try {
-            check(init.isOK) { "ultimateMRZ init: ${init.code()} ${init.phrase()}" }
-        } finally { init.delete() }
-        try {
-            val width = bitmap.width
-            val height = bitmap.height
-            val pixels = IntArray(width * height)
-            bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
-            val buffer = ByteBuffer.allocateDirect(width * height * 4)
-            for (p in pixels) {
-                buffer.put(((p shr 16) and 255).toByte())
-                buffer.put(((p shr 8) and 255).toByte())
-                buffer.put((p and 255).toByte())
-                buffer.put(((p ushr 24) and 255).toByte())
-            }
-            buffer.rewind()
-            val result = UltMrzSdkEngine.process(
-                ULTMRZ_SDK_IMAGE_TYPE.ULTMRZ_SDK_IMAGE_TYPE_RGBA32,
-                buffer, width.toLong(), height.toLong()
-            )
-            try {
-                check(result.isOK) { "ultimateMRZ process: ${result.code()} ${result.phrase()}" }
-                // Diagnostic mode: include raw OCR output for local MRZ troubleshooting.
-                appendLog("ultimateMRZ zones=${result.numZones()} image=${width}x${height}")
-                appendLog("ultimateMRZ raw JSON:\n${result.json()}")
-                if (result.numZones() > 0) {
-                    val parsed = MrzParser.parseUltimateJson(result.json())
-                    if (parsed != null) {
-                        appendLog("MRZ validation: PASS; documentNumber=${parsed.number}; birth=${parsed.birth}; expiry=${parsed.expiry}")
-                        main.post {
-                            mrz = parsed
-                            mrzView.text = "Document number: ${parsed.number}\\nBirth: ${parsed.birth}\\nExpiry: ${parsed.expiry}"
-                            status.text = "MRZ validated. Hold passport near NFC reader."
-                        }
-                    } else {
-                        appendLog("MRZ validation: FAILED; raw SDK JSON is above. Check recognized lines and checksum digits.")
-                        main.post { status.text = "MRZ found but checksum validation failed. Try again." }
-                    }
-                }
-                return Pair(result.numZones() > 0, result.numZones().toInt())
-            } finally { result.delete() }
-        } finally {
-            val deinit = UltMrzSdkEngine.deInit()
-            deinit.delete()
-        }
-    }
-    private val scannerContract = IdScanContract()
-
     private fun captureMrz() {
         if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.CAMERA), CAMERA_PERMISSION_REQUEST)
@@ -309,15 +195,6 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
             } finally { file.delete() }
         }
     }
-    private fun toMrzDate(value: String): String? {
-        val digits = value.filter(Char::isDigit)
-        return when (digits.length) {
-            8 -> digits.substring(2)
-            6 -> digits
-            else -> null
-        }
-    }
-
     private companion object {
         const val CAMERA_REQUEST = 702
         const val CAMERA_PERMISSION_REQUEST = 703

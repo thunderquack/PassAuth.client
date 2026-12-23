@@ -44,25 +44,4 @@ internal object MrzParser {
         }
         return null
     }
-    // Extracts OCR lines from SDK JSON without depending on the vendor JSON schema.
-    fun parseUltimateJson(json: String): MrzData? {
-        val strings = mutableListOf<String>()
-        fun walk(value: Any?) {
-            when (value) {
-                is org.json.JSONObject -> {
-                    val keys = value.keys()
-                    while (keys.hasNext()) walk(value.opt(keys.next()))
-                }
-                is org.json.JSONArray -> for (i in 0 until value.length()) walk(value.opt(i))
-                is String -> strings.add(value)
-            }
-        }
-        walk(org.json.JSONObject(json))
-        val lines = strings.flatMap { it.split('\n', '\r') }
-            .map { it.uppercase(java.util.Locale.ROOT).replace('«', '<').replace('‹', '<')
-                .filter { c -> c in 'A'..'Z' || c in '0'..'9' || c == '<' } }
-        val candidates = lines + lines.windowed(2).map { it.joinToString("") } +
-            lines.windowed(3).map { it.joinToString("") }
-        return candidates.asSequence().mapNotNull { parse(it) }.firstOrNull()
-    }
 }

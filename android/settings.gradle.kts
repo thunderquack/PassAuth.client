@@ -2,7 +2,6 @@ pluginManagement {
     repositories {
         google()
         mavenCentral()
-        maven { url = uri("../third_party/idscan-sdk/build/passauth-maven") }
         gradlePluginPortal()
     }
 }
@@ -11,13 +10,7 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
-        maven { url = uri("../third_party/idscan-sdk/build/passauth-maven") }
-        exclusiveContent {
-            forRepository {
-                maven { url = uri("../third_party/idscan-sdk/vendor/maven") }
-            }
-            filter { includeModule("cz.adaptech.tesseract4android", "tesseract4android") }
-        }
+        maven { url = uri("https://jitpack.io") }
         ivy {
             url = uri("https://github.com/gmrtd/gmrtd/releases/download")
             patternLayout {

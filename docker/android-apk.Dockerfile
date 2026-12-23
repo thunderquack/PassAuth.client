@@ -17,15 +17,6 @@ RUN yes | sdkmanager --licenses >/dev/null \
     && sdkmanager --channel=3 "platforms;android-37.0" "build-tools;36.0.0" "platform-tools"
 
 WORKDIR /work
-RUN git clone --filter=blob:none https://github.com/vsindustries/idscan-sdk.git /work/third_party/idscan-sdk && cd /work/third_party/idscan-sdk && git checkout 17ed8b27f9422b28648ea882bf303e6dad15bc65
-RUN --mount=type=cache,target=/root/.gradle cd /work/third_party/idscan-sdk && chmod +x gradlew && ./gradlew --no-daemon --no-configuration-cache downloadModels
-RUN --mount=type=cache,target=/root/.gradle cd /work/third_party/idscan-sdk && ./gradlew --no-daemon --no-configuration-cache :idscan-core:publishToMavenLocal :idscan-core-android:publishToMavenLocal :idscan-ui-bundled:publishToMavenLocal
-RUN mkdir -p /work/third_party/idscan-sdk/build/passauth-maven && cp -a /root/.m2/repository/com /work/third_party/idscan-sdk/build/passauth-maven/
-# Pin the upstream SDK. Its native binaries are distributed by Doubango.
-ARG ULTIMATE_MRZ_COMMIT=db64de7a955de75c2b554f44923d0eedffe9cd56
-RUN git clone --filter=blob:none https://github.com/DoubangoTelecom/ultimateMRZ-SDK.git /work/third_party/ultimateMRZ-SDK \
-    && cd /work/third_party/ultimateMRZ-SDK \
-    && git checkout --detach "${ULTIMATE_MRZ_COMMIT}"
 # Passauf is tracked as a Git-sourced dependency. SHA-1 upstream cannot be a
 # native submodule of this SHA-256 PassAuth repository.
 ARG PASSAUF_COMMIT=d738a328e0cf012567c6d6d9e8275d6d94380409
