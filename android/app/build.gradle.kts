@@ -2,6 +2,7 @@ import java.security.MessageDigest
 
 plugins {
     id("com.android.application")
+    id("org.jetbrains.kotlin.android")
 }
 
 android {
@@ -48,5 +49,6 @@ val verifyGmrtd by tasks.registering {
 tasks.named("preBuild") {
     dependsOn(verifyGmrtd)
 }
+
 
 
