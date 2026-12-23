@@ -9,7 +9,7 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         google()
-        mavenCentral()        
+        mavenCentral()
         ivy {
             url = uri("https://github.com/gmrtd/gmrtd/releases/download")
             patternLayout {
