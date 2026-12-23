@@ -19,3 +19,6 @@ dist/
 
 /android/app/libs/
 
+
+# Downloaded upstream MRZ scanner sources
+/third_party/idscan-sdk/

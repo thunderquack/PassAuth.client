@@ -17,8 +17,8 @@ RUN yes | sdkmanager --licenses >/dev/null \
     && sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
 
 WORKDIR /work
-RUN git clone --filter=blob:none https://github.com/vsindustries/idscan-sdk.git /work/idscan-sdk && cd /work/idscan-sdk && git checkout 17ed8b27f9422b28648ea882bf303e6dad15bc65
-RUN --mount=type=cache,target=/root/.gradle cd /work/idscan-sdk && chmod +x gradlew && ./gradlew --no-daemon --no-configuration-cache downloadModels
+RUN git clone --filter=blob:none https://github.com/vsindustries/idscan-sdk.git /work/third_party/idscan-sdk && cd /work/third_party/idscan-sdk && git checkout 17ed8b27f9422b28648ea882bf303e6dad15bc65
+RUN --mount=type=cache,target=/root/.gradle cd /work/third_party/idscan-sdk && chmod +x gradlew && ./gradlew --no-daemon --no-configuration-cache downloadModels
 COPY android/ /work/android/
 RUN --mount=type=cache,target=/root/.gradle sed -i 's/\r$//' /work/android/gradlew \
     && chmod +x /work/android/gradlew \

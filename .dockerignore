@@ -9,3 +9,5 @@ android/**/build/
 android/local.properties
 android/.idea/
 dist/
+
+third_party/idscan-sdk/

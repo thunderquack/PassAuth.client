@@ -20,6 +20,6 @@ dependencyResolutionManagement {
         }
     }
 }
-includeBuild("../idscan-sdk")
+includeBuild("../third_party/idscan-sdk")
 rootProject.name = "PassAuthAndroid"
 include(":app")
