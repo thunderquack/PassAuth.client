@@ -20,6 +20,12 @@ dependencyResolutionManagement {
         }
     }
 }
-includeBuild("../third_party/idscan-sdk")
+includeBuild("../third_party/idscan-sdk") {
+    dependencySubstitution {
+        substitute(module("com.vanspring.idscan:idscan-ui-bundled")).using(project(":idscan-ui-bundled"))
+        substitute(module("com.vanspring.idscan:idscan-core-android")).using(project(":idscan-core-android"))
+        substitute(module("com.vanspring.idscan:idscan-core")).using(project(":idscan-core"))
+    }
+}
 rootProject.name = "PassAuthAndroid"
 include(":app")
