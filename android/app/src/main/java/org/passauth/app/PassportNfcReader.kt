@@ -8,6 +8,8 @@ import org.jmrtd.lds.CardAccessFile
 import org.jmrtd.lds.PACEInfo
 import org.jmrtd.lds.icao.DG1File
 import org.jmrtd.lds.icao.DG2File
+import org.jmrtd.lds.icao.DG14File
+import org.jmrtd.lds.icao.DG15File
 import org.jmrtd.lds.SODFile
 import java.io.ByteArrayOutputStream
 
@@ -16,7 +18,10 @@ internal data class PassportDocument(
     val photo: ByteArray?,
     val photoMime: String?,
     val accessProtocol: String,
-    val faceCount: Int
+    val faceCount: Int,
+    val rawFiles: Map<String, ByteArray>,
+    val chipAuthenticationAvailable: Boolean,
+    val activeAuthenticationAvailable: Boolean
 )
 
 internal object PassportNfcReader {
@@ -64,12 +69,37 @@ internal object PassportNfcReader {
                 progress("BAC succeeded.")
             }
 
+            // Keep original encoded data groups for backend verification.
             progress("Reading DG1.")
-            val dg1 = DG1File(service.getInputStream(PassportService.EF_DG1))
+            val dg1Bytes = service.getInputStream(PassportService.EF_DG1).use { it.readBytes() }
+            val dg1 = DG1File(dg1Bytes.inputStream())
             progress("Reading DG2.")
-            val dg2 = DG2File(service.getInputStream(PassportService.EF_DG2))
+            val dg2Bytes = service.getInputStream(PassportService.EF_DG2).use { it.readBytes() }
+            val dg2 = DG2File(dg2Bytes.inputStream())
             progress("Reading EF.SOD.")
-            val sod = SODFile(service.getInputStream(PassportService.EF_SOD))
+            val sodBytes = service.getInputStream(PassportService.EF_SOD).use { it.readBytes() }
+            SODFile(sodBytes.inputStream())
+            fun readOptional(name: String, fid: Short): ByteArray? {
+                progress("Reading $name (optional).")
+                return try {
+                    service.getInputStream(fid).use { it.readBytes() }
+                } catch (e: net.sf.scuba.smartcards.CardServiceException) {
+                    progress("$name unavailable.")
+                    null
+                }
+            }
+            val dg14Bytes = readOptional("DG14", PassportService.EF_DG14)
+            val dg15Bytes = readOptional("DG15", PassportService.EF_DG15)
+            val caAvailable = dg14Bytes?.let {
+                DG14File(it.inputStream()).securityInfos.any { security ->
+                    security is org.jmrtd.lds.ChipAuthenticationInfo
+                }
+            } ?: false
+            val aaAvailable = dg15Bytes?.let {
+                DG15File(it.inputStream())
+                true
+            } ?: false
+            progress("Chip capabilities: CA=$caAvailable, AA=$aaAvailable.")
             val faceCount = dg2.faceInfos.sumOf { it.faceImageInfos.size }
             val image = dg2.faceInfos.firstOrNull()?.faceImageInfos?.firstOrNull()
             val photo = image?.let { face ->
@@ -95,7 +125,16 @@ internal object PassportNfcReader {
                 photo = photo,
                 photoMime = image?.mimeType,
                 accessProtocol = if (paceSucceeded) "PACE" else "BAC",
-                faceCount = faceCount
+                faceCount = faceCount,
+                rawFiles = buildMap {
+                    put("EF.SOD", sodBytes)
+                    put("DG1", dg1Bytes)
+                    put("DG2", dg2Bytes)
+                    if (dg14Bytes != null) put("DG14", dg14Bytes)
+                    if (dg15Bytes != null) put("DG15", dg15Bytes)
+                },
+                chipAuthenticationAvailable = caAvailable,
+                activeAuthenticationAvailable = aaAvailable
             )
         } finally {
             service.close()
