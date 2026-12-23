@@ -2,6 +2,10 @@ package org.passauth.app
 
 import android.app.Activity
 import android.graphics.BitmapFactory
+import android.graphics.Bitmap
+import java.nio.ByteBuffer
+import org.doubango.ultimateMrz.Sdk.UltMrzSdkEngine
+import org.doubango.ultimateMrz.Sdk.ULTMRZ_SDK_IMAGE_TYPE
 import com.idscan.core.IdScanConfig
 import com.idscan.core.IdScanProcessor
 import com.idscan.core.android.createAsync
@@ -63,6 +67,16 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
             previousHandler?.uncaughtException(thread, error)
         }
         adapter = NfcAdapter.getDefaultAdapter(this)
+        intent.getStringExtra("ultimate_test_file")?.let { name ->
+            worker.execute {
+                try {
+                    val bitmap = BitmapFactory.decodeFile(File(filesDir, name).absolutePath)
+                        ?: error("Cannot decode JPEG: $name")
+                    val result = recognizeUltimate(bitmap)
+                    Log.i("ULTIMATE_TEST", "RESULT file=$name success=${result.first} zones=${result.second}")
+                } catch (e: Throwable) { Log.e("ULTIMATE_TEST", "FAILED file=$name", e) }
+            }
+        }
         intent.getStringExtra("tessera_test_file")?.let { name ->
             worker.execute {
                 try {
@@ -156,6 +170,38 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
         appendLog("$stage: ${e.javaClass.simpleName}: ${e.message}\n${Log.getStackTraceString(e)}")
     }
 
+    private fun recognizeUltimate(bitmap: Bitmap): Pair<Boolean, Int> {
+        val init = UltMrzSdkEngine.init(assets)
+        try {
+            check(init.isOK) { "ultimateMRZ init: ${init.code()} ${init.phrase()}" }
+        } finally { init.delete() }
+        try {
+            val width = bitmap.width
+            val height = bitmap.height
+            val pixels = IntArray(width * height)
+            bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
+            val buffer = ByteBuffer.allocateDirect(width * height * 4)
+            for (p in pixels) {
+                buffer.put(((p shr 16) and 255).toByte())
+                buffer.put(((p shr 8) and 255).toByte())
+                buffer.put((p and 255).toByte())
+                buffer.put(((p ushr 24) and 255).toByte())
+            }
+            buffer.rewind()
+            val result = UltMrzSdkEngine.process(
+                ULTMRZ_SDK_IMAGE_TYPE.ULTMRZ_SDK_IMAGE_TYPE_RGBA32,
+                buffer, width.toLong(), height.toLong()
+            )
+            try {
+                check(result.isOK) { "ultimateMRZ process: ${result.code()} ${result.phrase()}" }
+                // Do not write MRZ contents or personal data to logs.
+                return Pair(result.numZones() > 0, result.numZones().toInt())
+            } finally { result.delete() }
+        } finally {
+            val deinit = UltMrzSdkEngine.deInit()
+            deinit.delete()
+        }
+    }
     private val scannerContract = IdScanContract()
 
     private fun captureMrz() {

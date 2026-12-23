@@ -1,4 +1,5 @@
 import java.security.MessageDigest
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     id("com.android.application")
@@ -8,6 +9,14 @@ plugins {
 android {
     namespace = "org.passauth.app"
     compileSdk = 37
+    // Fetches from pinned upstream Git revision in docker/android-apk.Dockerfile.
+    sourceSets {
+        getByName("main") {
+            java.srcDir("../../../third_party/ultimateMRZ-SDK/java/android")
+            jniLibs.srcDir("../../../third_party/ultimateMRZ-SDK/binaries/android/jniLibs")
+            assets.srcDir("../../../third_party/ultimateMRZ-SDK/assets/models")
+        }
+    }
 
     defaultConfig {
         applicationId = "org.passauth.app"
@@ -22,6 +31,12 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_17)
+    }
 }
 
 dependencies {
@@ -49,6 +64,7 @@ val verifyGmrtd by tasks.registering {
 tasks.named("preBuild") {
     dependsOn(verifyGmrtd)
 }
+
 
 
 

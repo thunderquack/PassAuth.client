@@ -21,6 +21,11 @@ RUN git clone --filter=blob:none https://github.com/vsindustries/idscan-sdk.git 
 RUN --mount=type=cache,target=/root/.gradle cd /work/third_party/idscan-sdk && chmod +x gradlew && ./gradlew --no-daemon --no-configuration-cache downloadModels
 RUN --mount=type=cache,target=/root/.gradle cd /work/third_party/idscan-sdk && ./gradlew --no-daemon --no-configuration-cache :idscan-core:publishToMavenLocal :idscan-core-android:publishToMavenLocal :idscan-ui-bundled:publishToMavenLocal
 RUN mkdir -p /work/third_party/idscan-sdk/build/passauth-maven && cp -a /root/.m2/repository/com /work/third_party/idscan-sdk/build/passauth-maven/
+# Pin the upstream SDK. Its native binaries are distributed by Doubango.
+ARG ULTIMATE_MRZ_COMMIT=db64de7a955de75c2b554f44923d0eedffe9cd56
+RUN git clone --filter=blob:none https://github.com/DoubangoTelecom/ultimateMRZ-SDK.git /work/third_party/ultimateMRZ-SDK \
+    && cd /work/third_party/ultimateMRZ-SDK \
+    && git checkout --detach "${ULTIMATE_MRZ_COMMIT}"
 COPY android/ /work/android/
 RUN --mount=type=cache,target=/root/.gradle sed -i 's/\r$//' /work/android/gradlew \
     && chmod +x /work/android/gradlew \
