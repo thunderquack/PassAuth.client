@@ -5,23 +5,17 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.nfc.NfcAdapter
 import android.nfc.Tag
 import android.nfc.tech.IsoDep
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.provider.MediaStore
 import android.util.Log
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import androidx.core.content.FileProvider
-import com.google.mlkit.vision.common.InputImage
-import com.google.mlkit.vision.text.TextRecognition
-import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import io.github.gmrtd.mobile.Mobile
 import java.io.File
 import java.text.SimpleDateFormat
@@ -35,7 +29,6 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
     private var adapter: NfcAdapter? = null
     private var busy = false
     private var mrz: MrzData? = null
-    private var photo: Uri? = null
     private lateinit var status: TextView
     private lateinit var logView: TextView
     private lateinit var scroll: ScrollView
@@ -60,7 +53,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
         }
         layout.addView(TextView(this).apply { text = "PassAuth"; textSize = 24f })
         layout.addView(Button(this).apply {
-            text = "Scan passport MRZ with camera"
+            text = "Scan MRZ (not yet available)"
             setOnClickListener { captureMrz() }
         })
         status = TextView(this).apply { textSize = 17f; text = "Scan MRZ before using NFC." }
@@ -110,55 +103,9 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
     }
 
     private fun captureMrz() {
-        try {
-            val dir = File(cacheDir, "camera").apply { mkdirs() }
-            val file = File(dir, "mrz.jpg")
-            photo = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
-            val intent = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
-                putExtra(MediaStore.EXTRA_OUTPUT, photo)
-                addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-            appendLog("Launching camera for MRZ capture.")
-            startActivityForResult(intent, 1001)
-        } catch (e: Throwable) {
-            appendError("Camera launch", e)
-            status.text = "Camera unavailable."
-        }
+        status.text = "MRZ scanner is not implemented yet."
+        appendLog("MRZ scanning is unavailable until the new scanner is integrated.")
     }
-
-    @Deprecated("Activity result API")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != 1001 || resultCode != RESULT_OK) return
-        val uri = photo ?: return
-        status.text = "Recognizing MRZ..."
-        appendLog("Camera photo captured. Starting OCR.")
-        try {
-            val image = InputImage.fromFilePath(this, uri)
-            val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-            recognizer.process(image)
-                .addOnSuccessListener { result ->
-                    val parsed = MrzParser.parse(result.text)
-                    if (parsed == null) {
-                        status.text = "MRZ not recognized. Retake the photo."
-                        appendLog("OCR finished, but MRZ check digits did not validate.")
-                    } else {
-                        mrz = parsed
-                        status.text = "MRZ validated. Hold passport against NFC."
-                        appendLog("MRZ recognized and check digits validated (values omitted).")
-                    }
-                    recognizer.close()
-                }
-                .addOnFailureListener { e ->
-                    appendError("MRZ OCR", e)
-                    status.text = "OCR failed. Retake photo."
-                    recognizer.close()
-                }
-        } catch (e: Throwable) {
-            appendError("MRZ image processing", e)
-        }
-    }
-
     override fun onResume() {
         super.onResume()
         try {
