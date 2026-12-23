@@ -1,6 +1,9 @@
 package org.passauth.app
 
 import android.app.Activity
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.provider.MediaStore
 import androidx.core.content.FileProvider
 import android.graphics.BitmapFactory
@@ -173,6 +176,39 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
         appendLog("$stage: ${e.javaClass.simpleName}: ${e.message}\n${Log.getStackTraceString(e)}")
     }
 
+    private fun recognizePassauf(bitmap: Bitmap): Pair<Boolean, Int> {
+        val recognizer = MrzRecognizer.open(this) ?: error("passauf OCR-B model could not initialize")
+        try {
+            // Search the bottom of the passport first, then the whole image.
+            val startY = (bitmap.height * 0.58).toInt()
+            val lower = Bitmap.createBitmap(bitmap, 0, startY, bitmap.width, bitmap.height - startY)
+            val attempts = listOf(lower, bitmap)
+            var found = 0
+            for ((index, image) in attempts.withIndex()) {
+                val lines = recognizer.recognize(image)
+                appendLog("passauf OCR-B attempt=$index image=${image.width}x${image.height} lines=${lines.size}")
+                lines.forEachIndexed { n, line -> appendLog("passauf raw line ${n + 1}: $line") }
+                found += lines.size
+                val parsed = MrzParser.parse(lines.joinToString("\n"))
+                if (parsed != null) {
+                    appendLog("passauf MRZ validation: PASS")
+                    main.post {
+                        mrz = parsed
+                        mrzView.text = "Document number: ${parsed.number}\nBirth: ${parsed.birth}\nExpiry: ${parsed.expiry}"
+                        status.text = "MRZ validated. Hold passport near NFC reader."
+                    }
+                    if (image !== bitmap) image.recycle()
+                    return Pair(true, lines.size)
+                }
+                appendLog("passauf MRZ validation: FAILED (attempt=$index)")
+                if (image !== bitmap) image.recycle()
+            }
+            main.post { status.text = "MRZ not validated. Check diagnostic log." }
+            return Pair(found > 0, found)
+        } finally {
+            recognizer.close()
+        }
+    }
     private fun recognizeUltimate(bitmap: Bitmap): Pair<Boolean, Int> {
         val init = UltMrzSdkEngine.init(assets)
         try {
@@ -197,16 +233,22 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
             )
             try {
                 check(result.isOK) { "ultimateMRZ process: ${result.code()} ${result.phrase()}" }
-                // Do not write MRZ contents or personal data to logs.
+                // Diagnostic mode: include raw OCR output for local MRZ troubleshooting.
+                appendLog("ultimateMRZ zones=${result.numZones()} image=${width}x${height}")
+                appendLog("ultimateMRZ raw JSON:\n${result.json()}")
                 if (result.numZones() > 0) {
                     val parsed = MrzParser.parseUltimateJson(result.json())
                     if (parsed != null) {
+                        appendLog("MRZ validation: PASS; documentNumber=${parsed.number}; birth=${parsed.birth}; expiry=${parsed.expiry}")
                         main.post {
                             mrz = parsed
                             mrzView.text = "Document number: ${parsed.number}\\nBirth: ${parsed.birth}\\nExpiry: ${parsed.expiry}"
                             status.text = "MRZ validated. Hold passport near NFC reader."
                         }
-                    } else main.post { status.text = "MRZ found but checksum validation failed. Try again." }
+                    } else {
+                        appendLog("MRZ validation: FAILED; raw SDK JSON is above. Check recognized lines and checksum digits.")
+                        main.post { status.text = "MRZ found but checksum validation failed. Try again." }
+                    }
                 }
                 return Pair(result.numZones() > 0, result.numZones().toInt())
             } finally { result.delete() }
@@ -218,6 +260,10 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
     private val scannerContract = IdScanContract()
 
     private fun captureMrz() {
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.CAMERA), CAMERA_PERMISSION_REQUEST)
+            return
+        }
         try {
             mrz = null
             mrzView.text = ""
@@ -235,6 +281,13 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
             status.text = "Cannot start camera."
         }
     }
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == CAMERA_PERMISSION_REQUEST) {
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) captureMrz()
+            else status.text = "Camera permission denied. Enable it in app settings."
+        }
+    }
     @Deprecated("Uses camera activity result")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
@@ -248,7 +301,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
         worker.execute {
             try {
                 val bitmap = BitmapFactory.decodeFile(file.absolutePath) ?: error("Cannot decode camera photo")
-                val found = recognizeUltimate(bitmap)
+                val found = recognizePassauf(bitmap)
                 if (!found.first) main.post { status.text = "MRZ not found. Try again." }
             } catch (e: Throwable) {
                 appendError("MRZ recognition", e)
@@ -267,6 +320,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
 
     private companion object {
         const val CAMERA_REQUEST = 702
+        const val CAMERA_PERMISSION_REQUEST = 703
     }
     override fun onResume() {
         super.onResume()

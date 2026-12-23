@@ -26,3 +26,4 @@ dist/
 /test-data/mrz/
 
 /.android-test-sdk/
+/third_party/passauf/

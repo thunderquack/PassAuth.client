@@ -40,6 +40,7 @@ kotlin {
 }
 
 dependencies {
+    implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")
     implementation("io.github.gmrtd:gmrtd-android-16kb:1.12.0@aar")
     implementation("androidx.core:core:1.15.0")
     implementation("androidx.activity:activity:1.10.1")

@@ -26,7 +26,14 @@ ARG ULTIMATE_MRZ_COMMIT=db64de7a955de75c2b554f44923d0eedffe9cd56
 RUN git clone --filter=blob:none https://github.com/DoubangoTelecom/ultimateMRZ-SDK.git /work/third_party/ultimateMRZ-SDK \
     && cd /work/third_party/ultimateMRZ-SDK \
     && git checkout --detach "${ULTIMATE_MRZ_COMMIT}"
+# Passauf is tracked as a Git-sourced dependency. SHA-1 upstream cannot be a
+# native submodule of this SHA-256 PassAuth repository.
+ARG PASSAUF_COMMIT=d738a328e0cf012567c6d6d9e8275d6d94380409
+RUN git clone --branch android https://github.com/aveao/passauf.git /work/third_party/passauf \
+    && cd /work/third_party/passauf \
+    && git checkout --detach "${PASSAUF_COMMIT}"
 COPY android/ /work/android/
+RUN cp /work/third_party/passauf/android/app/src/main/assets/tessdata/ocrb.traineddata /work/android/app/src/main/assets/tessdata/ocrb.traineddata
 RUN --mount=type=cache,target=/root/.gradle sed -i 's/\r$//' /work/android/gradlew \
     && chmod +x /work/android/gradlew \
     && cd /work/android \
