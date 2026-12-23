@@ -35,6 +35,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
     private var busy = false
     private var mrz: MrzData? = null
     private lateinit var status: TextView
+    private lateinit var mrzView: TextView
     private lateinit var logView: TextView
     private lateinit var scroll: ScrollView
     private val logBuffer = StringBuilder()
@@ -63,6 +64,8 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
         })
         status = TextView(this).apply { textSize = 17f; text = "Scan MRZ before using NFC." }
         layout.addView(status)
+        mrzView = TextView(this).apply { textSize = 15f; setTextIsSelectable(true) }
+        layout.addView(mrzView)
         layout.addView(Button(this).apply {
             text = "Copy diagnostic log"
             setOnClickListener {
@@ -126,24 +129,39 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode != MRZ_SCAN_REQUEST) return
-        val result = scannerContract.parseResult(resultCode, data)
-        if (result !is IdScanResult.Success || result.documentType != DocumentType.ICAO_TD3) {
-            status.text = "MRZ not verified. Please scan again."
-            appendLog("MRZ scan did not return a verified TD3 passport.")
+        mrz = null
+        mrzView.text = ""
+        val result = try { scannerContract.parseResult(resultCode, data) } catch (e: Throwable) {
+            appendError("MRZ result parsing", e)
+            status.text = "MRZ scanner returned an invalid result."
+            return
+        }
+        if (result == null) {
+            status.text = "MRZ scan cancelled or returned no result."
+            appendLog("MRZ result: null; activityResultCode=$resultCode")
+            return
+        }
+        appendLog("MRZ result: ${result.javaClass.simpleName}; documentType=${result.documentType}; country=${result.country}; warnings=${result.warnings.size}")
+        if (result !is IdScanResult.Success || result.documentType != DocumentType.ICAO_TD2) {
+            status.text = "MRZ scan unsuccessful: ${result.javaClass.simpleName}."
+            if (result is IdScanResult.Partial) appendLog("MRZ missing fields: ${result.missingFields}")
+            if (result is IdScanResult.Error) appendLog("MRZ error: ${result.reason}; stage=${result.failingStage}")
+            if (result is IdScanResult.ModelUnavailable) appendLog("MRZ model unavailable: ${result.reason}")
             return
         }
         val number = result.profile.docNumber?.value?.trim()?.uppercase(Locale.ROOT)
         val birth = result.profile.dob?.value?.let(::toMrzDate)
         val expiry = result.profile.expiry?.value?.let(::toMrzDate)
+        mrzView.text = "Document number: ${number ?: "?"}\nDate of birth (YYMMDD): ${birth ?: "?"}\nExpiry (YYMMDD): ${expiry ?: "?"}"
         if (number.isNullOrEmpty() || birth == null || expiry == null) {
             status.text = "MRZ fields incomplete. Please scan again."
+            appendLog("MRZ fields incomplete (values shown on screen only).")
             return
         }
         mrz = MrzData(number, birth, expiry)
         status.text = "Passport MRZ ready. Hold passport near NFC reader."
-        appendLog("Verified TD3 MRZ acquired. Ready for NFC.")
+        appendLog("Verified TD2 MRZ acquired. Ready for NFC.")
     }
-
     private fun toMrzDate(value: String): String? {
         val digits = value.filter(Char::isDigit)
         return when (digits.length) {
