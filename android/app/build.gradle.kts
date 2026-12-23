@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "org.passauth.app"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "org.passauth.app"
@@ -28,6 +28,9 @@ dependencies {
     implementation("androidx.core:core:1.15.0")
     implementation("androidx.activity:activity:1.10.1")
     implementation("com.vanspring.idscan:idscan-ui-bundled:1.0.0-SNAPSHOT")
+    implementation(platform("io.lightine.tessera:tessera-bom:1.2.1"))
+    implementation("io.lightine.tessera:tessera-mrz-camera")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
 }
 val verifyGmrtd by tasks.registering {
     doLast {
@@ -45,3 +48,5 @@ val verifyGmrtd by tasks.registering {
 tasks.named("preBuild") {
     dependsOn(verifyGmrtd)
 }
+
+

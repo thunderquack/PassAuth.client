@@ -1,6 +1,17 @@
 package org.passauth.app
 
 import android.app.Activity
+import android.graphics.BitmapFactory
+import com.idscan.core.IdScanConfig
+import com.idscan.core.IdScanProcessor
+import com.idscan.core.android.createAsync
+import com.idscan.core.android.process
+import com.idscan.core.pipeline.ScanSide
+import kotlinx.coroutines.runBlocking
+import android.net.Uri
+import io.lightine.tessera.mrz.camera.SavedImageMrzReader
+import io.lightine.tessera.mrz.camera.SavedImageReadingAcknowledgement
+import io.lightine.tessera.mrz.camera.mlKitSavedImageRecognizer
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -52,6 +63,41 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
             previousHandler?.uncaughtException(thread, error)
         }
         adapter = NfcAdapter.getDefaultAdapter(this)
+        intent.getStringExtra("tessera_test_file")?.let { name ->
+            worker.execute {
+                try {
+                    val ack = SavedImageReadingAcknowledgement()
+                    val reader = SavedImageMrzReader(
+                        acknowledgement = ack,
+                        recognizer = mlKitSavedImageRecognizer(ack, this@MainActivity),
+                        tolerant = true,
+                    )
+                    try {
+                        val result = runBlocking { reader.read(Uri.fromFile(File(filesDir, name))) }
+                        Log.i("TESSERA_TEST", "RESULT file=$name scan=${result.scan} candidates=${result.candidates.size}")
+                    } finally { reader.close() }
+                } catch (e: Throwable) { Log.e("TESSERA_TEST", "FAILED file=$name", e) }
+            }
+        }
+        intent.getStringExtra("mrz_test_file")?.let { name ->
+            worker.execute {
+                try {
+                    val bitmap = BitmapFactory.decodeFile(File(filesDir, name).absolutePath)
+                        ?: error("Cannot decode JPEG: $name")
+                    Log.i("MRZ_TEST", "START file=$name size=${bitmap.width}x${bitmap.height}")
+                    runBlocking {
+                        val processor = IdScanProcessor.createAsync(this@MainActivity, IdScanConfig.headless())
+                        try {
+                            val result = processor.process(bitmap, ScanSide.BACK)
+                            Log.i("MRZ_TEST", "RESULT file=$name type=${result.javaClass.simpleName} documentType=${result.documentType} country=${result.country} warnings=${result.warnings.map { it.javaClass.simpleName }}")
+                            if (result is IdScanResult.Partial) Log.i("MRZ_TEST", "MISSING file=$name fields=${result.missingFields}")
+                            if (result is IdScanResult.Error) Log.i("MRZ_TEST", "ERROR file=$name reason=${result.reason} stage=${result.failingStage}")
+                            if (result is IdScanResult.ModelUnavailable) Log.i("MRZ_TEST", "MODEL file=$name reason=${result.reason}")
+                        } finally { processor.close() }
+                    }
+                } catch (e: Throwable) { Log.e("MRZ_TEST", "FAILED file=$name", e) }
+            }
+        }
         scroll = ScrollView(this)
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -226,3 +272,6 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
         super.onDestroy()
     }
 }
+
+
+
