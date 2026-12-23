@@ -14,7 +14,7 @@ RUN mkdir -p /opt/android-sdk/cmdline-tools \
     && mv /opt/android-sdk/cmdline-tools/cmdline-tools /opt/android-sdk/cmdline-tools/latest \
     && rm /tmp/tools.zip
 RUN yes | sdkmanager --licenses >/dev/null \
-    && sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+    && sdkmanager --channel=3 "platforms;android-37.0" "build-tools;36.0.0" "platform-tools"
 
 WORKDIR /work
 RUN git clone --filter=blob:none https://github.com/vsindustries/idscan-sdk.git /work/third_party/idscan-sdk && cd /work/third_party/idscan-sdk && git checkout 17ed8b27f9422b28648ea882bf303e6dad15bc65
