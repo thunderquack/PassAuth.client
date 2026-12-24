@@ -1,0 +1,162 @@
+package org.passauth.app
+
+import android.app.Activity
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.Paint
+import android.graphics.Canvas
+import android.graphics.Path
+import android.graphics.drawable.GradientDrawable
+import android.os.Bundle
+import android.view.Gravity
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageCapture
+import androidx.camera.core.Preview
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.view.PreviewView
+import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import java.io.File
+
+class MrzCameraActivity : Activity(), LifecycleOwner {
+    private val lifecycleRegistry = LifecycleRegistry(this)
+    override val lifecycle: Lifecycle get() = lifecycleRegistry
+    private var capture: ImageCapture? = null
+    private var provider: ProcessCameraProvider? = null
+    private var button: TextView? = null
+    private var message: TextView? = null
+    private fun dp(v:Int) = (v*resources.displayMetrics.density+0.5f).toInt()
+    override fun onCreate(savedInstanceState:Bundle?) {
+        super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window,false)
+        window.statusBarColor=Color.rgb(16,43,82)
+        window.navigationBarColor=Color.BLACK
+        lifecycleRegistry.currentState=Lifecycle.State.CREATED
+        val root=LinearLayout(this).apply {
+            orientation=LinearLayout.VERTICAL
+            setBackgroundColor(Color.rgb(16,43,82))
+        }
+        ViewCompat.setOnApplyWindowInsetsListener(root) { view,insets ->
+            val safe=insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            view.setPadding(safe.left,safe.top,safe.right,safe.bottom)
+            insets
+        }
+        root.addView(TextView(this).apply {
+            text="Сфотографируйте машиночитаемую зону паспорта"
+            textSize=19f
+            setTextColor(Color.WHITE)
+            setTypeface(null,Typeface.BOLD)
+            gravity=Gravity.CENTER
+            setPadding(dp(18),dp(24),dp(18),dp(22))
+        })
+        val frame=FrameLayout(this)
+        val preview=PreviewView(this).apply { scaleType=PreviewView.ScaleType.FILL_CENTER }
+        frame.addView(preview,FrameLayout.LayoutParams(-1,-1))
+        frame.addView(MrzGuideView(this),FrameLayout.LayoutParams(-1,-1))
+        root.addView(frame,LinearLayout.LayoutParams(-1,0,1f))
+        val footer=LinearLayout(this).apply {
+            orientation=LinearLayout.VERTICAL
+            gravity=Gravity.CENTER
+            setPadding(dp(20),dp(15),dp(20),dp(22))
+        }
+        message=TextView(this).apply {
+            text="Поместите 2 или 3 строки в рамку"
+            textSize=14f
+            gravity=Gravity.CENTER
+            setTextColor(Color.WHITE)
+        }
+        footer.addView(message)
+        button=TextView(this).apply {
+            text="Сфотографировать"
+            textSize=17f
+            gravity=Gravity.CENTER
+            setTypeface(null,Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            background=GradientDrawable().apply {
+                setColor(Color.rgb(20,100,172))
+                cornerRadius=dp(14).toFloat()
+            }
+            isClickable=true
+            isFocusable=true
+            setOnClickListener { takePhoto() }
+        }
+        footer.addView(button,LinearLayout.LayoutParams(-1,dp(56)).apply { topMargin=dp(15) })
+        root.addView(footer)
+        setContentView(root)
+        ViewCompat.requestApplyInsets(root)
+        val future=ProcessCameraProvider.getInstance(this)
+        future.addListener({
+            try {
+                if (!isFinishing && !isDestroyed) {
+                    provider=future.get()
+                    val cameraPreview=Preview.Builder().build()
+                    cameraPreview.surfaceProvider=preview.surfaceProvider
+                    capture=ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY).build()
+                    provider!!.unbindAll()
+                    provider!!.bindToLifecycle(this,CameraSelector.DEFAULT_BACK_CAMERA,cameraPreview,capture)
+                }
+            } catch (e:Exception) {
+                message?.text="Не удалось открыть камеру"
+                button?.isEnabled=false
+            }
+        },ContextCompat.getMainExecutor(this))
+    }
+    private fun takePhoto() {
+        val camera=capture ?: return
+        button?.isEnabled=false
+        button?.text="Фотографирование..."
+        val file=File(cacheDir,"passport-capture.jpg")
+        camera.takePicture(ImageCapture.OutputFileOptions.Builder(file).build(),ContextCompat.getMainExecutor(this),
+            object:ImageCapture.OnImageSavedCallback {
+                override fun onImageSaved(output:ImageCapture.OutputFileResults) {
+                    setResult(RESULT_OK)
+                    finish()
+                }
+                override fun onError(exception:androidx.camera.core.ImageCaptureException) {
+                    message?.text="Не удалось сделать снимок"
+                    button?.isEnabled=true
+                    button?.text="Повторить"
+                }
+            })
+    }
+    override fun onStart() { super.onStart();lifecycleRegistry.currentState=Lifecycle.State.STARTED }
+    override fun onResume() { super.onResume();lifecycleRegistry.currentState=Lifecycle.State.RESUMED }
+    override fun onPause() { lifecycleRegistry.currentState=Lifecycle.State.STARTED;super.onPause() }
+    override fun onStop() { lifecycleRegistry.currentState=Lifecycle.State.CREATED;super.onStop() }
+    override fun onDestroy() { provider?.unbindAll();lifecycleRegistry.currentState=Lifecycle.State.DESTROYED;super.onDestroy() }
+}
+
+private class MrzGuideView(context:android.content.Context):View(context) {
+    private val paint=Paint(Paint.ANTI_ALIAS_FLAG)
+    override fun onDraw(canvas:Canvas) {
+        val d=resources.displayMetrics.density
+        val left=20*d
+        val right=width-20*d
+        val top=height*0.52f
+        val bottom=top+105*d
+        paint.color=Color.argb(75,0,0,0)
+        paint.style=Paint.Style.FILL
+        canvas.drawRect(0f,0f,width.toFloat(),top,paint)
+        canvas.drawRect(0f,bottom,width.toFloat(),height.toFloat(),paint)
+        paint.color=Color.rgb(69,200,237)
+        paint.strokeWidth=4*d
+        paint.style=Paint.Style.STROKE
+        val edge=22*d
+        val path=Path().apply {
+            moveTo(left,top+edge);lineTo(left,top);lineTo(left+edge,top)
+            moveTo(right-edge,top);lineTo(right,top);lineTo(right,top+edge)
+            moveTo(left,bottom-edge);lineTo(left,bottom);lineTo(left+edge,bottom)
+            moveTo(right-edge,bottom);lineTo(right,bottom);lineTo(right,bottom-edge)
+        }
+        canvas.drawPath(path,paint)
+    }
+}

@@ -554,6 +554,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
                 putExtra(MediaStore.EXTRA_OUTPUT, uri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
             }
+            if (!BuildConfig.ENABLE_DIAGNOSTIC_LOGGING) intent.setClass(this, MrzCameraActivity::class.java)
             startActivityForResult(intent, CAMERA_REQUEST)
             status.text = "Take a clear photo of the passport MRZ."
         } catch (e: Throwable) {
@@ -725,6 +726,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
         super.onDestroy()
     }
 }
+
 
 
 
