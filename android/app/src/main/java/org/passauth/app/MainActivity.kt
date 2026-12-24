@@ -24,6 +24,8 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.ImageView
+import android.widget.ProgressBar
+import android.widget.FrameLayout
 import android.view.Gravity
 import android.view.View
 import android.graphics.Typeface
@@ -68,6 +70,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
     private var modernMessage: TextView? = null
     private var modernHint: TextView? = null
     private var modernAction: TextView? = null
+    private var modernSpinner: ProgressBar? = null
 
     private fun modernBackground(color: Int, radius: Float = 22f) =
         GradientDrawable().apply { setColor(color); cornerRadius = radius }
@@ -80,12 +83,16 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
         }
         modernTitle?.text = when (stage) {
             "mrz" -> "Машиночитаемая зона"
+            "mrzprocessing" -> "Обработка фотографии"
             "mrzerror" -> "Не удалось распознать"
             "nfc" -> "Чтение чипа"
+            "nfcreading" -> "Чтение чипа"
             "nfcerror" -> "Чтение прервано"
             "nfcdone" -> "Чтение завершено"
             else -> "Подтверждение личности"
         }
+        modernSpinner?.visibility = if (stage == "mrzprocessing" || stage == "nfcreading") View.VISIBLE else View.GONE
+        modernIcon?.visibility = if (stage == "mrzprocessing" || stage == "nfcreading") View.INVISIBLE else View.VISIBLE
         modernIcon?.setImageResource(when (stage) {
             "nfcdone" -> R.drawable.passauth_success
             "mrzerror", "nfcerror" -> R.drawable.passauth_error
@@ -94,22 +101,26 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
         })
         modernMessage?.text = when (stage) {
             "mrz" -> "Наведите камеру на паспорт"
+            "mrzprocessing" -> "Обработка..."
             "mrzerror" -> "Не удалось прочитать строки"
             "nfc" -> "Приложите паспорт к телефону"
+            "nfcreading" -> "Чтение паспорта..."
             "nfcerror" -> "Соединение с чипом потеряно"
             "nfcdone" -> "Чип проверен"
             else -> "Подготовьте паспорт"
         }
         modernHint?.text = when (stage) {
             "mrz" -> "Расположите машиночитаемую зону в рамке"
+            "mrzprocessing" -> "Распознаём машиночитаемую зону. Подождите."
             "mrzerror" -> "Попробуйте другое освещение"
             "nfc" -> "Удерживайте до завершения проверки. Не убирайте паспорт."
+            "nfcreading" -> "Идёт чтение и проверка чипа. Не убирайте паспорт."
             "nfcerror" -> "Приложите паспорт ещё раз. Повторное фото не требуется."
             "nfcdone" -> "Чтение и Chip Authentication завершены. Можно убрать паспорт."
             else -> "Понадобятся камера и NFC"
         }
         modernAction?.apply {
-            visibility = if (stage == "nfc" || stage == "nfcdone") View.GONE else View.VISIBLE
+            visibility = if (stage == "nfc" || stage == "nfcreading" || stage == "mrzprocessing" || stage == "nfcdone") View.GONE else View.VISIBLE
             text = when (stage) {
                 "mrzerror" -> "Сфотографировать повторно"
                 "nfcerror" -> "Повторить чтение"
@@ -129,7 +140,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
         window.navigationBarColor = Color.rgb(248,250,253)
         @Suppress("DEPRECATION")
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
-        WindowCompat.setDecorFitsSystemWindows(window, true)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -175,7 +186,15 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
             scaleType = ImageView.ScaleType.FIT_CENTER
             contentDescription = "Иллюстрация паспорта"
         }
-        card.addView(modernIcon, LinearLayout.LayoutParams(dp(176),dp(176)))
+        val illustration = FrameLayout(this)
+        illustration.addView(modernIcon, FrameLayout.LayoutParams(-1,-1))
+        modernSpinner = ProgressBar(this).apply {
+            isIndeterminate = true
+            indeterminateTintList = android.content.res.ColorStateList.valueOf(Color.rgb(20,100,172))
+            visibility = View.GONE
+        }
+        illustration.addView(modernSpinner, FrameLayout.LayoutParams(dp(76),dp(76),Gravity.CENTER))
+        card.addView(illustration, LinearLayout.LayoutParams(dp(176),dp(176)))
         modernMessage = TextView(this).apply {
             textSize = 18f
             setTypeface(null, Typeface.BOLD)
@@ -208,7 +227,13 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
         root.addView(modernAction, LinearLayout.LayoutParams(-1,dp(54)).apply {
             setMargins(dp(20),dp(12),dp(20),dp(24))
         })
+        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
+            val safe = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            view.setPadding(safe.left, safe.top, safe.right, safe.bottom)
+            insets
+        }
         setContentView(root)
+        ViewCompat.requestApplyInsets(root)
         showModern("start")
     }
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -554,6 +579,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
         }
         val file = pendingPhoto ?: return
         status.text = "Recognizing passport MRZ..."
+        showModern("mrzprocessing")
         worker.execute {
             try {
                 val bitmap = BitmapFactory.decodeFile(file.absolutePath) ?: error("Cannot decode camera photo")
@@ -603,7 +629,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
         }
         appendLog("ISO-DEP passport detected. Starting read.")
         status.text = "Reading passport..."
-        showModern("nfc")
+        showModern("nfcreading")
         worker.execute {
             var lastNfcStep = "Initializing NFC"
             try {
@@ -699,6 +725,9 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
         super.onDestroy()
     }
 }
+
+
+
 
 
 
