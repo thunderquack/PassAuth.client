@@ -100,7 +100,7 @@ internal object PassportNfcReader {
                 DG15File(it.inputStream())
                 true
             } ?: false
-            progress("Chip capabilities: CA=$caAvailable, AA=$aaAvailable.")
+            progress("Chip capabilities: Chip Authentication=$caAvailable, Active Authentication=$aaAvailable.")
             val faceCount = dg2.faceInfos.sumOf { it.faceImageInfos.size }
             val image = dg2.faceInfos.firstOrNull()?.faceImageInfos?.firstOrNull()
             val photo = image?.let { face ->

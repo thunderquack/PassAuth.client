@@ -18,7 +18,7 @@ PassAuth is a native Android electronic passport scanner and a planned internet-
 4. Never equate MRZ OCR, NFC connectivity, or a client boolean to passport authenticity.
 5. Never put passport number, MRZ, DG1, DG2, SOD, face images, biometrics, credentials or tokens into URLs, logs or diagnostic messages.
 6. Any proof must be authenticated, bound to one short-lived session and protected from replay. Never trust a client-supplied verified flag.
-7. Backend verification must validate EF.SOD, signed DG hashes, signer chain against trustworthy CSCA anchors, and server-controlled CA where supported. Fail closed.
+7. Backend verification must validate EF.SOD, signed DG hashes, signer chain against trustworthy CSCA anchors, and server-controlled Chip Authentication where supported. Fail closed.
 8. Do not claim passport verified without completing cryptographic verification.
 9. Never commit identity documents, keys or APK signing secrets.
 10. Prefer tests and incremental changes, and never deploy without explicit instruction.

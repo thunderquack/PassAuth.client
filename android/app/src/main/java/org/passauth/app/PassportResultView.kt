@@ -85,8 +85,8 @@ internal class PassportResultView(context: Context) : LinearLayout(context) {
             photoNote.text = "Portrait decoding unavailable for this image format"
         }
         protocol.text = "NFC access: " + document.accessProtocol + " | Face images: " + document.faceCount +
-            "\nChip capabilities: CA=" + (if (document.chipAuthenticationAvailable) "available" else "absent") +
-            ", AA=" + (if (document.activeAuthenticationAvailable) "available" else "absent")
+            "\nChip capabilities: Chip Authentication=" + (if (document.chipAuthenticationAvailable) "available" else "absent") +
+                ", Active Authentication=" + (if (document.activeAuthenticationAvailable) "available" else "absent")
         visibility = View.VISIBLE
     }
 
