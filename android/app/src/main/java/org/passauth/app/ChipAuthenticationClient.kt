@@ -119,13 +119,25 @@ internal object ChipAuthenticationClient {
             ?: throw IllegalStateException("DG14 is required for Chip Authentication.")
         val dg14 = DG14File(ByteArrayInputStream(dg14Bytes))
         val securityInfos = dg14.securityInfos
-        val protocol = securityInfos.filterIsInstance<ChipAuthenticationInfo>().firstOrNull {
-            it.version == 1 && it.protocolOIDString == challenge.protocolOid &&
-                it.keyId?.toInt() == challenge.keyId
-        } ?: throw IllegalStateException("Server challenge does not match a Chip Authentication entry in DG14.")
+        val protocols = securityInfos.filterIsInstance<ChipAuthenticationInfo>()
+        // The server pairs ChipAuthenticationInfo and ChipAuthenticationPublicKeyInfo
+        // by keyId. JMRTD may expose the optional protocol keyId differently, so use
+        // the numeric OID/version for the protocol and the server keyId for the public key.
+        if (protocols.none {
+            it.version == 1 && it.objectIdentifier == challenge.protocolOid
+        }) throw IllegalStateException(
+            "Server challenge protocol ${challenge.protocolOid}, version 1 was not found in DG14. " +
+                "Parsed Chip Authentication entries: " + protocols.joinToString { info ->
+                    "OID=${info.objectIdentifier} (${info.protocolOIDString}), version=${info.version}, keyId=${info.keyId?.toString() ?: "null"}"
+                }
+        )
         val chipPublicKeyInfo = securityInfos.filterIsInstance<ChipAuthenticationPublicKeyInfo>().firstOrNull {
             it.keyId?.toInt() == challenge.keyId
-        } ?: throw IllegalStateException("Matching Chip Authentication public key is missing from DG14.")
+        } ?: throw IllegalStateException(
+            "Matching Chip Authentication public key for server keyId ${challenge.keyId} is missing from DG14. " +
+                "Parsed public key IDs: " + securityInfos.filterIsInstance<ChipAuthenticationPublicKeyInfo>()
+                    .joinToString { it.keyId?.toString() ?: "null" }
+        )
 
         val point = Base64.decode(challenge.terminalPublicKey, Base64.NO_WRAP)
         val chipPublicKey = chipPublicKeyInfo.subjectPublicKey as? ECPublicKey
