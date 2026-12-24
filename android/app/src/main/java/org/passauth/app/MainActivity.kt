@@ -498,6 +498,3 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
         super.onDestroy()
     }
 }
-
-
-
