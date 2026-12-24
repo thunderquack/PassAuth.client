@@ -37,7 +37,7 @@ internal object ChipAuthenticationClient {
             connection.instanceFollowRedirects = false
             val code = connection.responseCode
             if (code != HttpURLConnection.HTTP_OK) {
-                throw IllegalStateException("Server did not issue a Chip Authentication challenge (HTTP $code).")
+                throw serverFailure(connection, "Chip Authentication challenge", code)
             }
             val json = connection.inputStream.bufferedReader(Charsets.UTF_8).use { JSONObject(it.readText()) }
             return ChipAuthenticationChallenge(
@@ -50,25 +50,26 @@ internal object ChipAuthenticationClient {
         }
     }
 
-    fun sendProbeAndSubmitResponse(iso: IsoDep, sessionId: UUID) {
+    fun requestProbe(sessionId: UUID): ByteArray {
         val probeConnection = URL(BuildConfig.PASSAUTH_BACKEND_URL +
             "/api/sessions/$sessionId/chip-authentication/probe").openConnection() as HttpURLConnection
-        val probeApdu = try {
+        try {
             probeConnection.requestMethod = "POST"
             probeConnection.connectTimeout = 15000
             probeConnection.readTimeout = 15000
             probeConnection.instanceFollowRedirects = false
             val code = probeConnection.responseCode
             if (code != HttpURLConnection.HTTP_OK) {
-                throw IllegalStateException("Server did not issue the Chip Authentication probe (HTTP $code).")
+                throw serverFailure(probeConnection, "Chip Authentication probe", code)
             }
             val json = probeConnection.inputStream.bufferedReader(Charsets.UTF_8).use { JSONObject(it.readText()) }
-            Base64.decode(json.getString("apdu"), Base64.NO_WRAP)
+            return Base64.decode(json.getString("apdu"), Base64.NO_WRAP)
         } finally {
             probeConnection.disconnect()
         }
+    }
 
-        val responseApdu = iso.transceive(probeApdu)
+    fun submitResponse(sessionId: UUID, responseApdu: ByteArray) {
         val responseConnection = URL(BuildConfig.PASSAUTH_BACKEND_URL +
             "/api/sessions/$sessionId/chip-authentication/response").openConnection() as HttpURLConnection
         try {
@@ -84,11 +85,32 @@ internal object ChipAuthenticationClient {
             responseConnection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
             val code = responseConnection.responseCode
             if (code != HttpURLConnection.HTTP_NO_CONTENT) {
-                throw IllegalStateException("Server did not authenticate the Chip Authentication response (HTTP $code).")
+                throw serverFailure(responseConnection, "Chip Authentication response", code)
             }
         } finally {
             responseConnection.disconnect()
         }
+    }
+
+    private fun serverFailure(connection: HttpURLConnection, operation: String, statusCode: Int): IllegalStateException {
+        val errorBody = try {
+            connection.errorStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+        } catch (_: Exception) {
+            null
+        }
+        val serverMessage = try {
+            errorBody?.let { body ->
+                val json = JSONObject(body)
+                val code = json.optString("code").takeIf { it.isNotBlank() }
+                val message = json.optString("message").takeIf { it.isNotBlank() }
+                listOfNotNull(code, message).joinToString(": ").takeIf { it.isNotBlank() }
+            }
+        } catch (_: Exception) {
+            null
+        }
+        return IllegalStateException(
+            "$operation failed with HTTP $statusCode" + (serverMessage?.let { ": $it" } ?: ".")
+        )
     }
 
     @Throws(Exception::class)

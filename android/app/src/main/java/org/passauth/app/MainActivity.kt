@@ -136,6 +136,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
             return
         }
         this.sessionId = sessionId
+        appendLog("TEST SESSION TOKEN (UUID): $sessionId")
         status.text = "Connecting to PassAuth server..."
         worker.execute {
             try {
@@ -189,6 +190,14 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
         }
     }
 
+    private fun describeChipAuthenticationFailure(step: String, error: Exception): String {
+        val reason = error.message?.replace(Regex("[\\r\\n\\t]+"), " ")
+            ?.take(500)
+            ?.takeIf { it.isNotBlank() }
+            ?: "No additional error message was provided."
+        return "Chip Authentication failed while $step (${error.javaClass.simpleName}): $reason"
+    }
+
     // Передаём снимок сразу после камеры, даже если NFC-чип не прочитается.
     private fun sendCameraPhoto(bitmap: Bitmap) {
         val id = sessionId ?: return
@@ -233,6 +242,13 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
         }
     }
 
+    private fun appendBinaryLog(label: String, bytes: ByteArray) {
+        val encoded = Base64.encodeToString(bytes, Base64.NO_WRAP)
+        val chunks = encoded.chunked(1200)
+        appendLog("$label: ${bytes.size} bytes, Base64 follows in ${chunks.size} chunks")
+        chunks.forEachIndexed { index, chunk -> appendLog("$label [${index + 1}/${chunks.size}]: $chunk") }
+    }
+
     private fun appendError(stage: String, e: Throwable) {
         Log.e("PassAuth", stage + ": " + e.javaClass.simpleName)
         appendLog(stage + ": " + e.javaClass.simpleName)
@@ -254,6 +270,8 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
                 val parsed = MrzParser.parse(lines.joinToString("\n"))
                 if (parsed != null) {
                     appendLog("passauf MRZ validation: PASS")
+                    appendLog("TEST MRZ DATA: ${lines.joinToString(" | ")}")
+                    appendLog("TEST MRZ fields: documentNumber=${parsed.number}, birth=${parsed.birth}, expiry=${parsed.expiry}")
                     reportStage("mrz", true, "Recognized OCR lines:\n" +
                         lines.joinToString("\n").take(500) +
                         "\nDocument number: ${parsed.number}; date of birth: ${parsed.birth}; expiry date: ${parsed.expiry}.\nCheck digits validated.")
@@ -377,6 +395,10 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
                         reportStage("nfc", true,
                             "DG1, DG2 and EF.SOD read successfully. Protocol: ${readDocument.accessProtocol}.")
                         appendLog("NFC session retained for server-driven Chip Authentication.")
+                        appendLog("TEST PASSPORT DATA fields: ${readDocument.fields.joinToString("; ") { "${it.first}=${it.second}" }}")
+                        readDocument.rawFiles.toSortedMap().forEach { (name, bytes) -> appendBinaryLog("TEST PASSPORT FILE $name", bytes) }
+                        readDocument.photo?.let { appendBinaryLog("TEST PASSPORT PORTRAIT ${readDocument.photoMime}", it) }
+                        appendLog("TEST SESSION TOKEN (UUID): ${sessionId ?: "unavailable"}")
                         portrait = try {
                             PassportImageDecoder.decode(readDocument)
                         } catch (e: Exception) {
@@ -405,21 +427,31 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
                             return@read
                         }
 
+                        var chipAuthenticationStep = "requesting the server challenge"
                         try {
                             val challenge = ChipAuthenticationClient.begin(currentSession)
+                            appendLog("TEST Chip Authentication protocol OID=${challenge.protocolOid}, keyId=${challenge.keyId}")
+                            appendLog("TEST terminal ephemeral public key (Base64): ${challenge.terminalPublicKey}")
+                            chipAuthenticationStep = "sending the server challenge to the chip"
                             ChipAuthenticationClient.sendToChip(service, readDocument, challenge)
-                            ChipAuthenticationClient.sendProbeAndSubmitResponse(iso, currentSession)
+                            chipAuthenticationStep = "requesting the server Secure Messaging probe"
+                            val probeApdu = ChipAuthenticationClient.requestProbe(currentSession)
+                            chipAuthenticationStep = "sending the probe to the chip and returning its response"
+                            val responseApdu = iso.transceive(probeApdu)
+                            chipAuthenticationStep = "submitting the chip response to the server for MAC verification"
+                            ChipAuthenticationClient.submitResponse(currentSession, responseApdu)
                             chipAuthenticationVerified = true
                             reportStage("chip_authentication_challenge", true,
                                 "The chip response to the server's one-time Secure Messaging probe was authenticated.")
-                            appendLog("Server authenticated the Chip Authentication Secure Messaging response.")
+                            appendLog("Chip Authentication succeeded: server authenticated the Secure Messaging response.")
                         } catch (e: Exception) {
-                            reportStage("chip_authentication_challenge", false, "Chip Authentication challenge and response exchange failed.")
-                            appendLog("Chip Authentication challenge failed: " + e.javaClass.simpleName)
+                            val detail = describeChipAuthenticationFailure(chipAuthenticationStep, e)
+                            reportStage("chip_authentication_challenge", false, detail)
+                            appendLog(detail)
                         }
                     }
                 )
-                appendLog("Passport read completed. Summary withheld from diagnostic log.")
+                appendLog("Passport read completed. Chip Authentication verified=$chipAuthenticationVerified")
                 main.post { resultView.show(document, portrait) }
                 main.post {
                     status.text = if (chipAuthenticationVerified)
