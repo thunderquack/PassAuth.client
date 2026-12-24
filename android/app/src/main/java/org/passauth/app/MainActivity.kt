@@ -270,14 +270,14 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
         layout.setBackgroundColor(android.graphics.Color.rgb(246, 248, 252))
         layout.addView(TextView(this).apply { text = "PassAuth"; textSize = 28f; setTextColor(android.graphics.Color.rgb(23, 38, 63)); setTypeface(null, android.graphics.Typeface.BOLD) })
         layout.addView(Button(this).apply {
-            text = "Scan passport MRZ"
+            text = "Scan passport machine-readable zone"
             setOnClickListener { captureMrz() }
         })
         layout.addView(Button(this).apply {
             text = "Сбросить сессию"
             setOnClickListener { resetSession() }
         })
-        status = TextView(this).apply { textSize = 17f; text = "Scan MRZ before using NFC." }
+        status = TextView(this).apply { textSize = 17f; text = "Scan the machine-readable zone before using NFC." }
         status.setPadding(0, 12, 0, 12)
         layout.addView(status)
         chipAuthenticationOidView = TextView(this).apply {
@@ -513,26 +513,26 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
                 found += lines.size
                 val parsed = MrzParser.parse(lines.joinToString("\n"))
                 if (parsed != null) {
-                    appendLog("passauf MRZ validation: PASS")
-                    appendLog("TEST MRZ DATA: ${lines.joinToString(" | ")}")
-                    appendLog("TEST MRZ fields: documentNumber=${parsed.number}, birth=${parsed.birth}, expiry=${parsed.expiry}")
-                    reportStage("mrz", true, "Recognized OCR lines:\n" +
+                    appendLog("passauf machine-readable zone validation: PASS")
+                    appendLog("TEST MACHINE-READABLE ZONE DATA: ${lines.joinToString(" | ")}")
+                    appendLog("TEST MACHINE-READABLE ZONE fields: documentNumber=${parsed.number}, birth=${parsed.birth}, expiry=${parsed.expiry}")
+                    reportStage("mrz", true, "Recognized machine-readable zone OCR lines:\n" +
                         lines.joinToString("\n").take(500) +
                         "\nDocument number: ${parsed.number}; date of birth: ${parsed.birth}; expiry date: ${parsed.expiry}.\nCheck digits validated.")
                     main.post {
                         mrz = parsed
                         mrzView.text = "Document number: ${parsed.number}\nBirth: ${parsed.birth}\nExpiry: ${parsed.expiry}"
-                        status.text = "MRZ validated. Hold passport near NFC reader."
+                        status.text = "Machine-readable zone validated. Hold passport near NFC reader."
                         showModern("nfc")
                     }
                     if (image !== bitmap) image.recycle()
                     return Pair(true, lines.size)
                 }
-                appendLog("passauf MRZ validation: FAILED (attempt=$index)")
+                appendLog("passauf machine-readable zone validation: FAILED (attempt=$index)")
                 if (image !== bitmap) image.recycle()
             }
-            reportStage("mrz", false, "MRZ could not be recognized or failed check-digit validation.")
-            main.post { status.text = "MRZ not validated. Check diagnostic log."; showModern("mrzerror") }
+            reportStage("mrz", false, "Machine-readable zone could not be recognized or failed check-digit validation.")
+            main.post { status.text = "Machine-readable zone not validated. Check diagnostic log."; showModern("mrzerror") }
             return Pair(false, found)
         } finally {
             recognizer.close()
@@ -556,7 +556,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
             }
             if (!BuildConfig.ENABLE_DIAGNOSTIC_LOGGING) intent.setClass(this, MrzCameraActivity::class.java)
             startActivityForResult(intent, CAMERA_REQUEST)
-            status.text = "Take a clear photo of the passport MRZ."
+            status.text = "Take a clear photo of the passport machine-readable zone."
         } catch (e: Throwable) {
             appendError("Camera launch", e)
             status.text = "Cannot start camera."
@@ -579,7 +579,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
             return
         }
         val file = pendingPhoto ?: return
-        status.text = "Recognizing passport MRZ..."
+        status.text = "Recognizing passport machine-readable zone..."
         showModern("mrzprocessing")
         worker.execute {
             try {
@@ -587,11 +587,11 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
                 reportStage("photo", true, "Photo: ${bitmap.width} × ${bitmap.height} pixels. JPEG uploaded separately.")
                 sendCameraPhoto(bitmap)
                 val found = recognizePassauf(bitmap)
-                if (!found.first) main.post { status.text = "MRZ not found. Try again."; showModern("mrzerror") }
+                if (!found.first) main.post { status.text = "Machine-readable zone not found. Try again."; showModern("mrzerror") }
             } catch (e: Throwable) {
-                reportStage("mrz", false, "MRZ could not be recognized or failed check-digit validation.")
-                appendError("MRZ recognition", e)
-                main.post { status.text = "MRZ recognition failed."; showModern("mrzerror") }
+                reportStage("mrz", false, "Machine-readable zone could not be recognized or failed check-digit validation.")
+                appendError("Machine-readable zone recognition", e)
+                main.post { status.text = "Machine-readable zone recognition failed."; showModern("mrzerror") }
             } finally { file.delete() }
         }
     }
@@ -621,7 +621,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
     private fun handleTag(iso: IsoDep) {
         val fields = mrz
         if (fields == null) {
-            appendLog("NFC tag detected; scan MRZ first.")
+            appendLog("NFC tag detected; scan the machine-readable zone first.")
             return
         }
         synchronized(this) {
