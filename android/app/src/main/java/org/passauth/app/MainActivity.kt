@@ -82,6 +82,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
             return
         }
         modernTitle?.text = when (stage) {
+            "idle" -> "Подтверждение личности"
             "mrz" -> "Машиночитаемая зона"
             "mrzprocessing" -> "Обработка фотографии"
             "mrzerror" -> "Не удалось распознать"
@@ -100,6 +101,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
             else -> R.drawable.passauth_passport
         })
         modernMessage?.text = when (stage) {
+            "idle" -> "Отсканируйте QR-код"
             "mrz" -> "Наведите камеру на паспорт"
             "mrzprocessing" -> "Обработка..."
             "mrzerror" -> "Не удалось прочитать строки"
@@ -110,6 +112,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
             else -> "Подготовьте паспорт"
         }
         modernHint?.text = when (stage) {
+            "idle" -> "Отсканируйте QR-код, предоставленный службой проверки подлинности паспорта."
             "mrz" -> "Расположите машиночитаемую зону в рамке"
             "mrzprocessing" -> "Распознаём машиночитаемую зону. Подождите."
             "mrzerror" -> "Попробуйте другое освещение"
@@ -120,7 +123,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
             else -> "Понадобятся камера и NFC"
         }
         modernAction?.apply {
-            visibility = if (stage == "nfc" || stage == "nfcreading" || stage == "mrzprocessing" || stage == "nfcdone") View.GONE else View.VISIBLE
+            visibility = if (stage == "idle" || stage == "nfc" || stage == "nfcreading" || stage == "mrzprocessing" || stage == "nfcdone") View.GONE else View.VISIBLE
             text = when (stage) {
                 "mrzerror" -> "Сфотографировать повторно"
                 "nfcerror" -> "Повторить чтение"
@@ -234,7 +237,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
         }
         setContentView(root)
         ViewCompat.requestApplyInsets(root)
-        showModern("start")
+        showModern("idle")
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -338,7 +341,8 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
             appendLog("Ignored new session link while NFC reading is in progress.")
             return
         }
-        this.sessionId = sessionId
+        this.sessionId = null
+        showModern("idle")
         appendLog("TEST SESSION TOKEN (UUID): $sessionId")
         status.text = "Connecting to PassAuth server..."
         worker.execute {
@@ -353,6 +357,12 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
                     connection.instanceFollowRedirects = false
                     val code = connection.responseCode
                     main.post {
+                        if (code == 204) {
+                            this.sessionId = sessionId
+                            showModern("start")
+                        } else {
+                            showModern("idle")
+                        }
                         status.text = when (code) {
                             204 -> "Connected to PassAuth session."
                             404 -> "Session not found or expired."
@@ -384,6 +394,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
         mrzView.text = ""
         chipAuthenticationOidView.text = "Chip Authentication OID: ожидание чтения DG14"
         status.text = "Сессия сброшена. Откройте новую ссылку с сервера для подключения."
+        showModern("idle")
     }
     private fun reportStage(stage: String, successful: Boolean, details: String? = null) {
         val id = sessionId ?: return
@@ -539,6 +550,10 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
         }
     }
     private fun captureMrz() {
+        if (!BuildConfig.ENABLE_DIAGNOSTIC_LOGGING && sessionId == null) {
+            showModern("idle")
+            return
+        }
         if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.CAMERA), CAMERA_PERMISSION_REQUEST)
             return
@@ -726,10 +741,3 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
         super.onDestroy()
     }
 }
-
-
-
-
-
-
-

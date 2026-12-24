@@ -24,7 +24,7 @@ android {
         buildConfigField("String", "PASSAUTH_BACKEND_URL", "\"$normalizedBackendUrl\"")
         buildConfigField("boolean", "ENABLE_DIAGNOSTIC_LOGGING", diagnosticLogging.toString())
         applicationId = "org.passauth.app"
-        minSdk = 26
+        minSdk = 24
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
@@ -61,4 +61,5 @@ dependencies {
     implementation("androidx.camera:camera-view:1.4.2")
     implementation("androidx.lifecycle:lifecycle-runtime:2.9.0")
 }
+
 
