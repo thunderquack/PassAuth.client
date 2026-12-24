@@ -49,6 +49,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
     private var mrz: MrzData? = null
     private var pendingPhoto: File? = null
     private lateinit var status: TextView
+    private lateinit var chipAuthenticationOidView: TextView
     private lateinit var resultView: PassportResultView
     private lateinit var mrzView: TextView
     private lateinit var logView: TextView
@@ -91,6 +92,13 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
         status = TextView(this).apply { textSize = 17f; text = "Scan MRZ before using NFC." }
         status.setPadding(0, 12, 0, 12)
         layout.addView(status)
+        chipAuthenticationOidView = TextView(this).apply {
+            textSize = 14f
+            text = "Chip Authentication OID: ожидание чтения DG14"
+            setTextColor(android.graphics.Color.rgb(44, 67, 102))
+            setTextIsSelectable(true)
+        }
+        layout.addView(chipAuthenticationOidView)
         mrzView = TextView(this).apply { textSize = 15f; setTextIsSelectable(true) }
         layout.addView(mrzView)
         resultView = PassportResultView(this)
@@ -454,6 +462,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
                         var chipAuthenticationStep = "requesting the server challenge"
                         try {
                             val challenge = ChipAuthenticationClient.begin(currentSession)
+                            main.post { chipAuthenticationOidView.text = "Chip Authentication OID: ${challenge.protocolOid}" }
                             appendLog("TEST Chip Authentication protocol OID=${challenge.protocolOid}, keyId=${challenge.keyId}")
                             appendLog("TEST terminal ephemeral public key (Base64): ${challenge.terminalPublicKey}")
                             chipAuthenticationStep = "sending the server challenge to the chip"

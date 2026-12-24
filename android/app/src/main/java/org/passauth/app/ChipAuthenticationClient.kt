@@ -18,8 +18,8 @@ import java.security.PublicKey
 import java.security.interfaces.ECPublicKey
 import java.security.spec.ECPoint
 import java.security.spec.ECPublicKeySpec
-import java.security.spec.DHPublicKeySpec
 import javax.crypto.interfaces.DHPublicKey
+import javax.crypto.spec.DHPublicKeySpec
 import java.util.UUID
 import org.json.JSONObject
 
