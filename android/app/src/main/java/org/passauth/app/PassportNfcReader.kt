@@ -30,7 +30,8 @@ internal object PassportNfcReader {
         number: String,
         birth: String,
         expiry: String,
-        progress: (String) -> Unit
+        progress: (String) -> Unit,
+        afterRead: (PassportService, PassportDocument) -> Unit = { _, _ -> }
     ): PassportDocument {
         iso.timeout = 15000
         val cardService = CardService.getInstance(iso)
