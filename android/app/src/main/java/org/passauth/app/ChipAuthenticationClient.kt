@@ -117,7 +117,12 @@ internal object ChipAuthenticationClient {
     }
 
     @Throws(Exception::class)
-    fun sendToChip(service: PassportService, document: PassportDocument, challenge: ChipAuthenticationChallenge) {
+    fun sendToChip(
+        service: PassportService,
+        document: PassportDocument,
+        challenge: ChipAuthenticationChallenge,
+        diagnostic: (String) -> Unit
+    ) {
         val dg14Bytes = document.rawFiles["DG14"]
             ?: throw IllegalStateException("DG14 is required for Chip Authentication.")
         val dg14 = DG14File(ByteArrayInputStream(dg14Bytes))
@@ -154,6 +159,8 @@ internal object ChipAuthenticationClient {
                 }
                 val x = BigInteger(1, point.copyOfRange(1, 1 + coordinateLength))
                 val y = BigInteger(1, point.copyOfRange(1 + coordinateLength, point.size))
+                diagnostic("TEST Chip ECDH public key SPKI=${chipPublicKey.encoded.toHexString()}; fieldBits=${chipPublicKey.params.curve.field.fieldSize}; X=${chipPublicKey.w.affineX.toString(16)}; Y=${chipPublicKey.w.affineY.toString(16)}")
+                diagnostic("TEST Terminal ECDH public point sent to chip=${point.toHexString()}")
                 KeyFactory.getInstance("EC")
                     .generatePublic(ECPublicKeySpec(ECPoint(x, y), chipPublicKey.params))
             }
@@ -166,6 +173,8 @@ internal object ChipAuthenticationClient {
                 require(y >= BigInteger.TWO && y <= chipPublicKey.params.p - BigInteger.TWO) {
                     "Terminal DH public key is outside the valid range."
                 }
+                diagnostic("TEST Chip DH key: p=${chipPublicKey.params.p.toString(16)}; g=${chipPublicKey.params.g.toString(16)}; y=${chipPublicKey.y.toString(16)}")
+                diagnostic("TEST Terminal DH public value sent to chip=${point.toHexString()}")
                 KeyFactory.getInstance("DH").generatePublic(
                     DHPublicKeySpec(y, chipPublicKey.params.p, chipPublicKey.params.g)
                 )
@@ -186,5 +195,11 @@ internal object ChipAuthenticationClient {
             challenge.keyId?.let { BigInteger.valueOf(it.toLong()) },
             terminalPublicKey
         )
+        val chipSecureMessagingWrapper = service.wrapper as? SecureMessagingWrapper
+            ?: throw IllegalStateException("JMRTD did not install the post-Chip Authentication Secure Messaging wrapper.")
+        diagnostic("TEST JMRTD post-Chip Authentication wrapper: type=${chipSecureMessagingWrapper.javaClass.name}; SSC=${chipSecureMessagingWrapper.getSendSequenceCounter()}; checkMAC=${chipSecureMessagingWrapper.shouldCheckMAC()}")
+        diagnostic("TEST JMRTD post-Chip Authentication ENC key=${chipSecureMessagingWrapper.getEncryptionKey().encoded.toHexString()}; MAC key=${chipSecureMessagingWrapper.getMACKey().encoded.toHexString()}")
     }
+
+    private fun ByteArray.toHexString(): String = joinToString("") { "%02X".format(it) }
 }

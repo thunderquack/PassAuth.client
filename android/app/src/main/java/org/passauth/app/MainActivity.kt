@@ -38,6 +38,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
+import java.util.logging.Level
+import java.util.logging.Logger
 
 class MainActivity : Activity(), NfcAdapter.ReaderCallback {
     private val worker = Executors.newSingleThreadExecutor()
@@ -58,14 +60,18 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (!BuildConfig.ENABLE_DIAGNOSTIC_LOGGING)
+            Logger.getLogger("org.jmrtd").level = Level.OFF
         WindowCompat.setDecorFitsSystemWindows(window, false)
         val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
-            try {
-                File(filesDir, "last-crash.txt").writeText(
-                    "Thread: ${thread.name}\n" + Log.getStackTraceString(error)
-                )
-            } catch (_: Throwable) {}
+            if (BuildConfig.ENABLE_DIAGNOSTIC_LOGGING) {
+                try {
+                    File(filesDir, "last-crash.txt").writeText(
+                        "Thread: ${thread.name}\n" + Log.getStackTraceString(error)
+                    )
+                } catch (_: Throwable) {}
+            }
             previousHandler?.uncaughtException(thread, error)
         }
         adapter = NfcAdapter.getDefaultAdapter(this)
@@ -88,6 +94,10 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
         layout.addView(Button(this).apply {
             text = "Scan passport MRZ"
             setOnClickListener { captureMrz() }
+        })
+        layout.addView(Button(this).apply {
+            text = "Сбросить сессию"
+            setOnClickListener { resetSession() }
         })
         status = TextView(this).apply { textSize = 17f; text = "Scan MRZ before using NFC." }
         status.setPadding(0, 12, 0, 12)
@@ -144,6 +154,11 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
             appendLog("Invalid session identifier.")
             return
         }
+        if (busy) {
+            status.text = "Дождитесь завершения текущего чтения перед подключением новой сессии."
+            appendLog("Ignored new session link while NFC reading is in progress.")
+            return
+        }
         this.sessionId = sessionId
         appendLog("TEST SESSION TOKEN (UUID): $sessionId")
         status.text = "Connecting to PassAuth server..."
@@ -175,10 +190,26 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
             }
         }
     }
+
+    private fun resetSession() {
+        if (busy) {
+            status.text = "Нельзя сбросить сессию во время чтения паспорта. Дождитесь завершения."
+            return
+        }
+        appendLog("Session reset requested by operator.")
+        sessionId = null
+        mrz = null
+        pendingPhoto?.delete()
+        pendingPhoto = null
+        resultView.clear()
+        mrzView.text = ""
+        chipAuthenticationOidView.text = "Chip Authentication OID: ожидание чтения DG14"
+        status.text = "Сессия сброшена. Откройте новую ссылку с сервера для подключения."
+    }
     private fun reportStage(stage: String, successful: Boolean, details: String? = null) {
         val id = sessionId ?: return
         val body = JSONObject().put("status", if (successful) "ok" else "error")
-            .put("details", details?.take(1400)).toString()
+            .put("details", if (BuildConfig.ENABLE_DIAGNOSTIC_LOGGING) details?.take(1400) else null).toString()
         // Network requests run on the existing background worker.
         try {
             val connection = URL(BuildConfig.PASSAUTH_BACKEND_URL +
@@ -242,6 +273,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
         }
     }
     private fun appendLog(message: String) {
+        if (!BuildConfig.ENABLE_DIAGNOSTIC_LOGGING) return
         val line = SimpleDateFormat("HH:mm:ss.SSS", Locale.ROOT).format(Date()) + "  " + message
         Log.i("PassAuth", line)
         main.post {
@@ -282,7 +314,8 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
     }
 
     private fun appendError(stage: String, e: Throwable) {
-        Log.e("PassAuth", stage + ": " + e.javaClass.simpleName)
+        if (BuildConfig.ENABLE_DIAGNOSTIC_LOGGING)
+            Log.e("PassAuth", stage + ": " + Log.getStackTraceString(e))
         appendLog(stage + ": " + e.javaClass.simpleName)
     }
 
@@ -466,11 +499,13 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
                             appendLog("TEST Chip Authentication protocol OID=${challenge.protocolOid}, keyId=${challenge.keyId}")
                             appendLog("TEST terminal ephemeral public key (Base64): ${challenge.terminalPublicKey}")
                             chipAuthenticationStep = "sending the server challenge to the chip"
-                            ChipAuthenticationClient.sendToChip(service, readDocument, challenge)
+                            ChipAuthenticationClient.sendToChip(service, readDocument, challenge, ::appendLog)
                             chipAuthenticationStep = "requesting the server Secure Messaging probe"
                             val probeApdu = ChipAuthenticationClient.requestProbe(currentSession)
+                            appendLog("TEST Server Secure Messaging probe APDU=${probeApdu.joinToString("") { "%02X".format(it) }}")
                             chipAuthenticationStep = "sending the probe to the chip and returning its response"
                             val responseApdu = iso.transceive(probeApdu)
+                            appendLog("TEST Chip Secure Messaging response APDU=${responseApdu.joinToString("") { "%02X".format(it) }}")
                             chipAuthenticationStep = "submitting the chip response to the server for MAC verification"
                             ChipAuthenticationClient.submitResponse(currentSession, responseApdu)
                             chipAuthenticationVerified = true
