@@ -23,6 +23,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import java.net.HttpURLConnection
+import java.nio.charset.StandardCharsets
 import java.net.URL
 import java.util.UUID
 import java.io.File
@@ -35,6 +36,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
     private val worker = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
     private var adapter: NfcAdapter? = null
+    @Volatile private var sessionId: UUID? = null
     private var busy = false
     private var mrz: MrzData? = null
     private var pendingPhoto: File? = null
@@ -115,6 +117,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
             appendLog("Invalid session identifier.")
             return
         }
+        this.sessionId = sessionId
         status.text = "Connecting to PassAuth server..."
         worker.execute {
             try {
@@ -144,6 +147,29 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
             }
         }
     }
+    private fun reportStage(stage: String, successful: Boolean) {
+        val id = sessionId ?: return
+        val body = if (successful) """{"status":"ok"}""" else """{"status":"error"}"""
+        // Network requests run on the existing background worker.
+        try {
+            val connection = URL(BuildConfig.PASSAUTH_BACKEND_URL +
+                "/api/sessions/$id/stages/$stage").openConnection() as HttpURLConnection
+            try {
+                connection.requestMethod = "POST"
+                connection.connectTimeout = 10000
+                connection.readTimeout = 10000
+                connection.doOutput = true
+                connection.setRequestProperty("Content-Type", "application/json")
+                connection.outputStream.use { it.write(body.toByteArray(StandardCharsets.UTF_8)) }
+                appendLog("Stage $stage HTTP " + connection.responseCode)
+            } finally {
+                connection.disconnect()
+            }
+        } catch (e: Exception) {
+            appendLog("Stage $stage upload failed: " + e.javaClass.simpleName)
+        }
+    }
+
     private fun appendLog(message: String) {
         Log.i("PassAuth", message)
         main.post {
@@ -175,6 +201,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
                 val parsed = MrzParser.parse(lines.joinToString("\n"))
                 if (parsed != null) {
                     appendLog("passauf MRZ validation: PASS")
+                    reportStage("mrz", true)
                     main.post {
                         mrz = parsed
                         mrzView.text = "Document number: ${parsed.number}\nBirth: ${parsed.birth}\nExpiry: ${parsed.expiry}"
@@ -186,6 +213,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
                 appendLog("passauf MRZ validation: FAILED (attempt=$index)")
                 if (image !== bitmap) image.recycle()
             }
+            reportStage("mrz", false)
             main.post { status.text = "MRZ not validated. Check diagnostic log." }
             return Pair(found > 0, found)
         } finally {
@@ -235,9 +263,11 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
         worker.execute {
             try {
                 val bitmap = BitmapFactory.decodeFile(file.absolutePath) ?: error("Cannot decode camera photo")
+                reportStage("photo", true)
                 val found = recognizePassauf(bitmap)
                 if (!found.first) main.post { status.text = "MRZ not found. Try again." }
             } catch (e: Throwable) {
+                reportStage("mrz", false)
                 appendError("MRZ recognition", e)
                 main.post { status.text = "MRZ recognition failed." }
             } finally { file.delete() }
@@ -284,6 +314,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
                     iso, fields.number, fields.birth, fields.expiry, ::appendLog
                 )
                 appendLog("Passport read completed. Summary withheld from diagnostic log.")
+                reportStage("nfc", true)
                 val portrait = try {
                     PassportImageDecoder.decode(document)
                 } catch (e: Exception) {
@@ -294,6 +325,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
                 main.post { resultView.show(document, portrait) }
                 main.post { status.text = "Passport data read. Authenticity not yet verified." }
             } catch (e: Throwable) {
+                reportStage("nfc", false)
                 appendError("NFC passport read", e)
                 main.post { status.text = "Verification failed. See log below." }
             } finally {
