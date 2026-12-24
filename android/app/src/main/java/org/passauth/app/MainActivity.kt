@@ -23,6 +23,8 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.ImageView
+import android.view.Gravity
 import android.view.View
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -62,10 +64,10 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
     private val logBuffer = StringBuilder()
 
     private var modernTitle: TextView? = null
-    private var modernIcon: TextView? = null
+    private var modernIcon: ImageView? = null
     private var modernMessage: TextView? = null
     private var modernHint: TextView? = null
-    private var modernAction: Button? = null
+    private var modernAction: TextView? = null
 
     private fun modernBackground(color: Int, radius: Float = 22f) =
         GradientDrawable().apply { setColor(color); cornerRadius = radius }
@@ -84,19 +86,12 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
             "nfcdone" -> "Чтение завершено"
             else -> "Подтверждение личности"
         }
-        modernIcon?.apply {
-            text = when (stage) {
-                "nfcdone" -> "✓"
-                "mrzerror", "nfcerror" -> "!"
-                "nfc" -> "▣"
-                else -> "▤"
-            }
-            setTextColor(when (stage) {
-                "nfcdone" -> Color.rgb(22,199,132)
-                "mrzerror", "nfcerror" -> Color.rgb(220,91,77)
-                else -> Color.rgb(20,100,172)
-            })
-        }
+        modernIcon?.setImageResource(when (stage) {
+            "nfcdone" -> R.drawable.passauth_success
+            "mrzerror", "nfcerror" -> R.drawable.passauth_error
+            "nfc" -> R.drawable.passauth_nfc
+            else -> R.drawable.passauth_passport
+        })
         modernMessage?.text = when (stage) {
             "mrz" -> "Наведите камеру на паспорт"
             "mrzerror" -> "Не удалось прочитать строки"
@@ -127,58 +122,91 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
         }
     }
 
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density + 0.5f).toInt()
+
     private fun installModernUi() {
+        window.statusBarColor = Color.rgb(16,43,82)
+        window.navigationBarColor = Color.rgb(248,250,253)
+        @Suppress("DEPRECATION")
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        WindowCompat.setDecorFitsSystemWindows(window, true)
+
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.rgb(248,250,253))
         }
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(32,54,24,28)
+            setPadding(dp(24),dp(17),dp(24),dp(21))
             setBackgroundColor(Color.rgb(16,43,82))
         }
-        header.addView(TextView(this).apply {
-            text = "▤  PassAuth"; textSize = 27f
-            setTextColor(Color.WHITE); setTypeface(null, Typeface.BOLD)
-        })
+        val brand = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        brand.addView(ImageView(this).apply {
+            setImageResource(R.drawable.ic_passauth)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+        }, LinearLayout.LayoutParams(dp(42),dp(48)))
+        brand.addView(TextView(this).apply {
+            text = "PassAuth"
+            textSize = 23f
+            setTextColor(Color.WHITE)
+            setTypeface(null, Typeface.BOLD)
+        }, LinearLayout.LayoutParams(-2,-2).apply { leftMargin = dp(12) })
+        header.addView(brand)
         modernTitle = TextView(this).apply {
-            textSize = 21f; setTextColor(Color.WHITE)
-            setTypeface(null, Typeface.BOLD); setPadding(0,30,0,0)
+            textSize = 19f
+            setTextColor(Color.WHITE)
+            setTypeface(null, Typeface.BOLD)
+            setPadding(0,dp(22),0,0)
         }
         header.addView(modernTitle)
         root.addView(header)
+
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = android.view.Gravity.CENTER
-            setPadding(20,36,20,36)
-            background = modernBackground(Color.WHITE)
+            gravity = Gravity.CENTER
+            setPadding(dp(16),dp(18),dp(16),dp(24))
+            background = modernBackground(Color.WHITE,dp(20).toFloat())
+            elevation = dp(2).toFloat()
         }
-        modernIcon = TextView(this).apply {
-            textSize = 104f; gravity = android.view.Gravity.CENTER
-            background = modernBackground(Color.rgb(237,246,255), 180f)
+        modernIcon = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = "Иллюстрация паспорта"
         }
-        card.addView(modernIcon, LinearLayout.LayoutParams(240,240))
+        card.addView(modernIcon, LinearLayout.LayoutParams(dp(176),dp(176)))
         modernMessage = TextView(this).apply {
-            textSize = 21f; setTypeface(null, Typeface.BOLD)
+            textSize = 18f
+            setTypeface(null, Typeface.BOLD)
             setTextColor(Color.rgb(21,46,80))
-            gravity = android.view.Gravity.CENTER
-            setPadding(0,36,0,12)
+            gravity = Gravity.CENTER
+            setPadding(0,dp(20),0,dp(8))
         }
         card.addView(modernMessage)
         modernHint = TextView(this).apply {
-            textSize = 15f; setTextColor(Color.rgb(101,117,138))
-            gravity = android.view.Gravity.CENTER
+            textSize = 13f
+            setTextColor(Color.rgb(101,117,138))
+            gravity = Gravity.CENTER
         }
         card.addView(modernHint)
-        root.addView(card, LinearLayout.LayoutParams(-1,0,1f).apply {
-            setMargins(20,22,20,12)
+        root.addView(card, LinearLayout.LayoutParams(-1,dp(306)).apply {
+            setMargins(dp(20),dp(24),dp(20),0)
         })
-        modernAction = Button(this).apply {
+        root.addView(View(this), LinearLayout.LayoutParams(1,0,1f))
+
+        modernAction = TextView(this).apply {
+            textSize = 16f
+            gravity = Gravity.CENTER
+            setTypeface(null, Typeface.BOLD)
             setTextColor(Color.WHITE)
-            background = modernBackground(Color.rgb(20,100,172),18f)
+            background = modernBackground(Color.rgb(20,100,172),dp(14).toFloat())
+            isClickable = true
+            isFocusable = true
+            elevation = dp(3).toFloat()
         }
-        root.addView(modernAction, LinearLayout.LayoutParams(-1,64).apply {
-            setMargins(20,8,20,40)
+        root.addView(modernAction, LinearLayout.LayoutParams(-1,dp(54)).apply {
+            setMargins(dp(20),dp(12),dp(20),dp(24))
         })
         setContentView(root)
         showModern("start")
@@ -671,3 +699,6 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
         super.onDestroy()
     }
 }
+
+
+
