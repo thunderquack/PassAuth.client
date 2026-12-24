@@ -353,7 +353,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
             var lastNfcStep = "Initializing NFC"
             try {
                 var portrait: Bitmap? = null
-                var chipChallengeSent = false
+                var chipAuthenticationVerified = false
                 val document = PassportNfcReader.read(
                     iso, fields.number, fields.birth, fields.expiry, { step ->
                         lastNfcStep = step
@@ -394,12 +394,12 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
                             val challenge = ChipAuthenticationClient.begin(currentSession)
                             ChipAuthenticationClient.sendToChip(service, readDocument, challenge)
                             ChipAuthenticationClient.sendProbeAndSubmitResponse(iso, currentSession)
-                            chipChallengeSent = true
-                            reportStage("ca_challenge", true,
+                            chipAuthenticationVerified = true
+                            reportStage("chip_authentication_challenge", true,
                                 "The chip response to the server's one-time Secure Messaging probe was authenticated.")
                             appendLog("Server authenticated the Chip Authentication Secure Messaging response.")
                         } catch (e: Exception) {
-                            reportStage("ca_challenge", false, "Chip Authentication challenge could not be sent to the chip.")
+                            reportStage("chip_authentication_challenge", false, "Chip Authentication challenge and response exchange failed.")
                             appendLog("Chip Authentication challenge failed: " + e.javaClass.simpleName)
                         }
                     }
@@ -407,7 +407,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
                 appendLog("Passport read completed. Summary withheld from diagnostic log.")
                 main.post { resultView.show(document, portrait) }
                 main.post {
-                    status.text = if (chipChallengeSent)
+                    status.text = if (chipAuthenticationVerified)
                         "Chip Authentication verified by server."
                     else "Passport data read. Authenticity not yet verified."
                 }
