@@ -28,8 +28,11 @@ RUN mkdir -p /work/android/app/src/main/assets/tessdata \
     && cp /work/third_party/passauf/android/app/src/main/assets/tessdata/ocrb.traineddata /work/android/app/src/main/assets/tessdata/ocrb.traineddata
 ARG PASSAUTH_CONFIG_HASH
 RUN --mount=type=secret,id=passauth_env,required=true \
+    --mount=type=secret,id=android_debug_keystore,required=false \
     --mount=type=cache,target=/root/.gradle sed -i 's/\r$//' /work/android/gradlew \
     && chmod +x /work/android/gradlew \
+    && mkdir -p /root/.android \
+    && if [ -f /run/secrets/android_debug_keystore ]; then cp /run/secrets/android_debug_keystore /root/.android/debug.keystore; fi \
     && cd /work/android \
     && test -n "$PASSAUTH_CONFIG_HASH" \
     && set -a && . /run/secrets/passauth_env && set +a \
