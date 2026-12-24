@@ -356,6 +356,9 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
                     iso, fields.number, fields.birth, fields.expiry, { step ->
                         lastNfcStep = step
                         appendLog(step)
+                    }, { _, _ ->
+                        // Точка продолжения: NFC открыт, JMRTD сохраняет PACE/BAC Secure Messaging.
+                        appendLog("NFC session retained for Chip Authentication.")
                     }
                 )
                 appendLog("Passport read completed. Summary withheld from diagnostic log.")

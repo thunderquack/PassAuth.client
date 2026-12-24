@@ -110,7 +110,7 @@ internal object PassportNfcReader {
             val info = dg1.mrzInfo
             progress("DG1, DG2 and EF.SOD read.")
             progress("Cryptographic verification not yet implemented.")
-            return PassportDocument(
+            val document = PassportDocument(
                 fields = listOf(
                     "Surname" to info.primaryIdentifier.replace("<", " ").trim(),
                     "Given names" to info.secondaryIdentifier.replace("<", " ").trim(),
@@ -136,6 +136,9 @@ internal object PassportNfcReader {
                 chipAuthenticationAvailable = caAvailable,
                 activeAuthenticationAvailable = aaAvailable
             )
+            // Продолжаем работу с NFC в том же PassportService.
+            afterRead(service, document)
+            return document
         } finally {
             service.close()
         }
