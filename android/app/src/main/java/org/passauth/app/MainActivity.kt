@@ -26,6 +26,9 @@ import java.net.HttpURLConnection
 import java.nio.charset.StandardCharsets
 import java.net.URL
 import java.util.UUID
+import org.json.JSONObject
+import android.util.Base64
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -147,9 +150,10 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
             }
         }
     }
-    private fun reportStage(stage: String, successful: Boolean) {
+    private fun reportStage(stage: String, successful: Boolean, details: String? = null) {
         val id = sessionId ?: return
-        val body = if (successful) """{"status":"ok"}""" else """{"status":"error"}"""
+        val body = JSONObject().put("status", if (successful) "ok" else "error")
+            .put("details", details?.take(1400)).toString()
         // Network requests run on the existing background worker.
         try {
             val connection = URL(BuildConfig.PASSAUTH_BACKEND_URL +
@@ -170,6 +174,40 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
         }
     }
 
+    // Передаём снимок сразу после камеры, даже если NFC-чип не прочитается.
+    private fun sendCameraPhoto(bitmap: Bitmap) {
+        val id = sessionId ?: return
+        val maxSide = maxOf(bitmap.width, bitmap.height)
+        val scaled = if (maxSide > 1400) {
+            val scale = 1400.0f / maxSide
+            Bitmap.createScaledBitmap(bitmap, (bitmap.width * scale).toInt(),
+                (bitmap.height * scale).toInt(), true)
+        } else bitmap
+        try {
+            val output = ByteArrayOutputStream()
+            check(scaled.compress(Bitmap.CompressFormat.JPEG, 70, output))
+            val body = JSONObject()
+                .put("jpeg", Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP))
+                .toString()
+            val connection = URL(BuildConfig.PASSAUTH_BACKEND_URL +
+                "/api/sessions/$id/photo").openConnection() as HttpURLConnection
+            try {
+                connection.requestMethod = "POST"
+                connection.connectTimeout = 15000
+                connection.readTimeout = 15000
+                connection.doOutput = true
+                connection.setRequestProperty("Content-Type", "application/json")
+                connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                appendLog("Photo transfer HTTP " + connection.responseCode)
+            } finally {
+                connection.disconnect()
+            }
+        } catch (e: Exception) {
+            appendLog("Photo transfer failed: " + e.javaClass.simpleName)
+        } finally {
+            if (scaled !== bitmap) scaled.recycle()
+        }
+    }
     private fun appendLog(message: String) {
         Log.i("PassAuth", message)
         main.post {
@@ -201,7 +239,9 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
                 val parsed = MrzParser.parse(lines.joinToString("\n"))
                 if (parsed != null) {
                     appendLog("passauf MRZ validation: PASS")
-                    reportStage("mrz", true)
+                    reportStage("mrz", true, "Распознанные строки OCR:\n" +
+                        lines.joinToString("\n").take(500) +
+                        "\nНомер: ${parsed.number}; дата рождения: ${parsed.birth}; срок действия: ${parsed.expiry}.\nКонтрольные цифры проверены.")
                     main.post {
                         mrz = parsed
                         mrzView.text = "Document number: ${parsed.number}\nBirth: ${parsed.birth}\nExpiry: ${parsed.expiry}"
@@ -213,7 +253,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
                 appendLog("passauf MRZ validation: FAILED (attempt=$index)")
                 if (image !== bitmap) image.recycle()
             }
-            reportStage("mrz", false)
+            reportStage("mrz", false, "MRZ не распознана или не прошла проверку контрольных цифр.")
             main.post { status.text = "MRZ not validated. Check diagnostic log." }
             return Pair(found > 0, found)
         } finally {
@@ -263,11 +303,12 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
         worker.execute {
             try {
                 val bitmap = BitmapFactory.decodeFile(file.absolutePath) ?: error("Cannot decode camera photo")
-                reportStage("photo", true)
+                reportStage("photo", true, "Снимок ${bitmap.width} × ${bitmap.height} пикселей. JPEG передаётся отдельно.")
+                sendCameraPhoto(bitmap)
                 val found = recognizePassauf(bitmap)
                 if (!found.first) main.post { status.text = "MRZ not found. Try again." }
             } catch (e: Throwable) {
-                reportStage("mrz", false)
+                reportStage("mrz", false, "MRZ не распознана или не прошла проверку контрольных цифр.")
                 appendError("MRZ recognition", e)
                 main.post { status.text = "MRZ recognition failed." }
             } finally { file.delete() }
@@ -314,7 +355,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
                     iso, fields.number, fields.birth, fields.expiry, ::appendLog
                 )
                 appendLog("Passport read completed. Summary withheld from diagnostic log.")
-                reportStage("nfc", true)
+                reportStage("nfc", true, "DG1, DG2 и EF.SOD считаны. DG14/DG15 необязательны. Протокол: ${document.accessProtocol}; CA: ${document.chipAuthenticationAvailable}; AA: ${document.activeAuthenticationAvailable}.")
                 val portrait = try {
                     PassportImageDecoder.decode(document)
                 } catch (e: Exception) {
@@ -328,20 +369,20 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
                         try {
                             val code = PassportUploader.send(currentSession, document, portrait)
                             appendLog("Passport transfer HTTP $code")
-                            if (code != 204) reportStage("received", false)
+                            if (code != 204) reportStage("received", false, "HTTP $code: сервер не принял данные паспорта.")
                         } catch (e: Exception) {
                             appendLog("Passport transfer error: " + e.javaClass.simpleName)
-                            reportStage("received", false)
+                            reportStage("received", false, "Ошибка обработки или передачи NFC-данных.")
                         }
                     }
                 } else {
                     appendLog("No decoded portrait available for server transfer.")
-                    reportStage("received", false)
+                    reportStage("received", false, "Ошибка обработки или передачи NFC-данных.")
                 }
                 main.post { resultView.show(document, portrait) }
                 main.post { status.text = "Passport data read. Authenticity not yet verified." }
             } catch (e: Throwable) {
-                reportStage("nfc", false)
+                reportStage("nfc", false, "Ошибка чтения чипа: ${e.javaClass.simpleName}: ${e.message ?: "нет описания"}")
                 appendError("NFC passport read", e)
                 main.post { status.text = "Verification failed. See log below." }
             } finally {
