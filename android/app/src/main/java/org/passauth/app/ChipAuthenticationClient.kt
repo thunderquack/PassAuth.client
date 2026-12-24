@@ -2,12 +2,11 @@ package org.passauth.app
 
 import android.util.Base64
 import android.nfc.tech.IsoDep
-import org.bouncycastle.asn1.DERBitString
-import org.bouncycastle.asn1.x509.SubjectPublicKeyInfo
 import org.jmrtd.PassportService
 import org.jmrtd.lds.ChipAuthenticationInfo
 import org.jmrtd.lds.ChipAuthenticationPublicKeyInfo
 import org.jmrtd.lds.icao.DG14File
+import org.jmrtd.protocol.EACCAAPDUSender
 import org.jmrtd.protocol.EACCAProtocol
 import org.jmrtd.protocol.SecureMessagingWrapper
 import java.io.ByteArrayInputStream
@@ -15,7 +14,9 @@ import java.math.BigInteger
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.KeyFactory
-import java.security.spec.X509EncodedKeySpec
+import java.security.interfaces.ECPublicKey
+import java.security.spec.ECPoint
+import java.security.spec.ECPublicKeySpec
 import java.util.UUID
 import org.json.JSONObject
 
@@ -105,22 +106,23 @@ internal object ChipAuthenticationClient {
         } ?: throw IllegalStateException("Matching Chip Authentication public key is missing from DG14.")
 
         val point = Base64.decode(challenge.terminalPublicKey, Base64.NO_WRAP)
-        require(point.size >= 3 && point[0] == 4.toByte() && point.size % 2 == 1) {
+        val chipPublicKey = chipPublicKeyInfo.subjectPublicKey as? ECPublicKey
+            ?: throw IllegalStateException("Chip Authentication public key is not an EC key.")
+        val coordinateLength = (chipPublicKey.params.curve.field.fieldSize + 7) / 8
+        require(point.size == 1 + coordinateLength * 2 && point[0] == 4.toByte()) {
             "Invalid terminal EC public key in challenge."
         }
-
-        val chipSubjectPublicKeyInfo = chipPublicKeyInfo.subjectPublicKey
-        val terminalSubjectPublicKeyInfo = SubjectPublicKeyInfo(
-            chipSubjectPublicKeyInfo.algorithm,
-            DERBitString(point)
-        )
+        val x = BigInteger(1, point.copyOfRange(1, 1 + coordinateLength))
+        val y = BigInteger(1, point.copyOfRange(1 + coordinateLength, point.size))
         val terminalPublicKey = KeyFactory.getInstance("EC")
-            .generatePublic(X509EncodedKeySpec(terminalSubjectPublicKeyInfo.encoded))
+            .generatePublic(ECPublicKeySpec(ECPoint(x, y), chipPublicKey.params))
 
         val wrapper = service.wrapper as? SecureMessagingWrapper
             ?: throw IllegalStateException("NFC secure messaging is not established.")
+        val secureMessagingSender = service.secureMessagingAPDUSender
+            ?: throw IllegalStateException("NFC APDU sender is not available.")
         EACCAProtocol.sendPublicKey(
-            service,
+            EACCAAPDUSender(secureMessagingSender),
             wrapper,
             challenge.protocolOid,
             challenge.keyId?.let { BigInteger.valueOf(it.toLong()) },
