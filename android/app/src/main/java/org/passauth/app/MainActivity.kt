@@ -41,6 +41,7 @@ import java.util.concurrent.Executors
 
 class MainActivity : Activity(), NfcAdapter.ReaderCallback {
     private val worker = Executors.newSingleThreadExecutor()
+    private val diagnosticUploader = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
     private var adapter: NfcAdapter? = null
     @Volatile private var sessionId: UUID? = null
@@ -233,12 +234,35 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
         }
     }
     private fun appendLog(message: String) {
-        Log.i("PassAuth", message)
+        val line = SimpleDateFormat("HH:mm:ss.SSS", Locale.ROOT).format(Date()) + "  " + message
+        Log.i("PassAuth", line)
         main.post {
-            val time = SimpleDateFormat("HH:mm:ss.SSS", Locale.ROOT).format(Date())
-            logBuffer.append(time).append("  ").append(message).append('\n')
+            logBuffer.append(line).append('\n')
             logView.text = logBuffer.toString()
 
+        }
+        val id = sessionId
+        if (BuildConfig.ENABLE_DIAGNOSTIC_LOGGING && id != null) {
+            diagnosticUploader.execute {
+                try {
+                    val body = JSONObject().put("message", line).toString()
+                    val connection = URL(BuildConfig.PASSAUTH_BACKEND_URL +
+                        "/api/sessions/$id/log").openConnection() as HttpURLConnection
+                    try {
+                        connection.requestMethod = "POST"
+                        connection.connectTimeout = 5000
+                        connection.readTimeout = 5000
+                        connection.doOutput = true
+                        connection.setRequestProperty("Content-Type", "application/json")
+                        connection.outputStream.use { it.write(body.toByteArray(StandardCharsets.UTF_8)) }
+                        connection.responseCode
+                    } finally {
+                        connection.disconnect()
+                    }
+                } catch (_: Exception) {
+                    // Avoid recursively logging a failure to upload the diagnostic log.
+                }
+            }
         }
     }
 
@@ -470,6 +494,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
 
     override fun onDestroy() {
         worker.shutdown()
+        diagnosticUploader.shutdown()
         super.onDestroy()
     }
 }

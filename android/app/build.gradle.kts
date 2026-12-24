@@ -14,11 +14,15 @@ android {
         "PASSAUTH_BACKEND_URL must be an HTTPS URL."
     }
     val normalizedBackendUrl = backendUrl.trimEnd('/')
+    val diagnosticLogging = providers.environmentVariable("PASSAUTH_ENABLE_DIAGNOSTIC_LOGGING")
+        .orElse("false").get().toBooleanStrictOrNull()
+        ?: error("PASSAUTH_ENABLE_DIAGNOSTIC_LOGGING must be true or false.")
     buildFeatures {
         buildConfig = true
     }
     defaultConfig {
         buildConfigField("String", "PASSAUTH_BACKEND_URL", "\"$normalizedBackendUrl\"")
+        buildConfigField("boolean", "ENABLE_DIAGNOSTIC_LOGGING", diagnosticLogging.toString())
         applicationId = "org.passauth.app"
         minSdk = 26
         targetSdk = 35
