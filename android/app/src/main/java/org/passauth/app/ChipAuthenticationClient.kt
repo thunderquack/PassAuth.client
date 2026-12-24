@@ -97,7 +97,8 @@ internal object ChipAuthenticationClient {
         val dg14 = DG14File(ByteArrayInputStream(dg14Bytes))
         val securityInfos = dg14.securityInfos
         val protocol = securityInfos.filterIsInstance<ChipAuthenticationInfo>().firstOrNull {
-            it.protocolOIDString == challenge.protocolOid && it.keyId?.toInt() == challenge.keyId
+            it.version == 1 && it.protocolOIDString == challenge.protocolOid &&
+                it.keyId?.toInt() == challenge.keyId
         } ?: throw IllegalStateException("Server challenge does not match a Chip Authentication entry in DG14.")
         val chipPublicKeyInfo = securityInfos.filterIsInstance<ChipAuthenticationPublicKeyInfo>().firstOrNull {
             it.keyId?.toInt() == challenge.keyId
