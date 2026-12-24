@@ -11,6 +11,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
 import android.nfc.NfcAdapter
 import android.nfc.Tag
 import android.nfc.tech.IsoDep
@@ -22,6 +23,9 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import java.net.HttpURLConnection
 import java.nio.charset.StandardCharsets
 import java.net.URL
@@ -52,6 +56,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             try {
@@ -62,7 +67,16 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
             previousHandler?.uncaughtException(thread, error)
         }
         adapter = NfcAdapter.getDefaultAdapter(this)
-        scroll = ScrollView(this)
+        scroll = ScrollView(this).apply {
+            setBackgroundColor(Color.rgb(246, 248, 252))
+            ViewCompat.setOnApplyWindowInsetsListener(this) { view, insets ->
+                val safeInsets = insets.getInsets(
+                    WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+                )
+                view.setPadding(safeInsets.left, safeInsets.top, safeInsets.right, safeInsets.bottom)
+                insets
+            }
+        }
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(32, 36, 32, 32)
@@ -96,6 +110,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
         layout.addView(logView)
         scroll.addView(layout)
         setContentView(scroll)
+        ViewCompat.requestApplyInsets(scroll)
         File(filesDir, "last-crash.txt").takeIf { it.exists() }?.let {
             appendLog("Previous crash:\n" + it.readText())
             it.delete()
