@@ -322,6 +322,22 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
                     null
                 }
                 appendLog("Portrait decoded: " + (portrait != null) + "; format: " + document.photoMime)
+                if (portrait != null) {
+                    val currentSession = sessionId
+                    if (currentSession != null) {
+                        try {
+                            val code = PassportUploader.send(currentSession, document, portrait)
+                            appendLog("Passport transfer HTTP $code")
+                            if (code != 204) reportStage("received", false)
+                        } catch (e: Exception) {
+                            appendLog("Passport transfer error: " + e.javaClass.simpleName)
+                            reportStage("received", false)
+                        }
+                    }
+                } else {
+                    appendLog("No decoded portrait available for server transfer.")
+                    reportStage("received", false)
+                }
                 main.post { resultView.show(document, portrait) }
                 main.post { status.text = "Passport data read. Authenticity not yet verified." }
             } catch (e: Throwable) {
