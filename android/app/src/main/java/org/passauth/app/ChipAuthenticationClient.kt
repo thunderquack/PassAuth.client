@@ -14,9 +14,12 @@ import java.math.BigInteger
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.KeyFactory
+import java.security.PublicKey
 import java.security.interfaces.ECPublicKey
 import java.security.spec.ECPoint
 import java.security.spec.ECPublicKeySpec
+import java.security.spec.DHPublicKeySpec
+import javax.crypto.interfaces.DHPublicKey
 import java.util.UUID
 import org.json.JSONObject
 
@@ -140,16 +143,37 @@ internal object ChipAuthenticationClient {
         )
 
         val point = Base64.decode(challenge.terminalPublicKey, Base64.NO_WRAP)
-        val chipPublicKey = chipPublicKeyInfo.subjectPublicKey as? ECPublicKey
-            ?: throw IllegalStateException("Chip Authentication public key is not an EC key.")
-        val coordinateLength = (chipPublicKey.params.curve.field.fieldSize + 7) / 8
-        require(point.size == 1 + coordinateLength * 2 && point[0] == 4.toByte()) {
-            "Invalid terminal EC public key in challenge."
+        val terminalPublicKey: PublicKey = when (val chipPublicKey = chipPublicKeyInfo.subjectPublicKey) {
+            is ECPublicKey -> {
+                require(challenge.protocolOid.startsWith("0.4.0.127.0.7.2.2.3.2.")) {
+                    "DG14 has an EC key but the server selected a non-ECDH protocol."
+                }
+                val coordinateLength = (chipPublicKey.params.curve.field.fieldSize + 7) / 8
+                require(point.size == 1 + coordinateLength * 2 && point[0] == 4.toByte()) {
+                    "Invalid terminal EC public key in challenge."
+                }
+                val x = BigInteger(1, point.copyOfRange(1, 1 + coordinateLength))
+                val y = BigInteger(1, point.copyOfRange(1 + coordinateLength, point.size))
+                KeyFactory.getInstance("EC")
+                    .generatePublic(ECPublicKeySpec(ECPoint(x, y), chipPublicKey.params))
+            }
+            is DHPublicKey -> {
+                require(challenge.protocolOid.startsWith("0.4.0.127.0.7.2.2.3.1.")) {
+                    "DG14 has a DH key but the server selected a non-DH protocol."
+                }
+                require(point.isNotEmpty()) { "Invalid terminal DH public key in challenge." }
+                val y = BigInteger(1, point)
+                require(y >= BigInteger.TWO && y <= chipPublicKey.params.p - BigInteger.TWO) {
+                    "Terminal DH public key is outside the valid range."
+                }
+                KeyFactory.getInstance("DH").generatePublic(
+                    DHPublicKeySpec(y, chipPublicKey.params.p, chipPublicKey.params.g)
+                )
+            }
+            else -> throw IllegalStateException(
+                "Unsupported Chip Authentication public key type: ${chipPublicKey.algorithm}"
+            )
         }
-        val x = BigInteger(1, point.copyOfRange(1, 1 + coordinateLength))
-        val y = BigInteger(1, point.copyOfRange(1 + coordinateLength, point.size))
-        val terminalPublicKey = KeyFactory.getInstance("EC")
-            .generatePublic(ECPublicKeySpec(ECPoint(x, y), chipPublicKey.params))
 
         val wrapper = service.wrapper as? SecureMessagingWrapper
             ?: throw IllegalStateException("NFC secure messaging is not established.")
