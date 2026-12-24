@@ -23,6 +23,9 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.view.View
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -58,6 +61,128 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
     private lateinit var scroll: ScrollView
     private val logBuffer = StringBuilder()
 
+    private var modernTitle: TextView? = null
+    private var modernIcon: TextView? = null
+    private var modernMessage: TextView? = null
+    private var modernHint: TextView? = null
+    private var modernAction: Button? = null
+
+    private fun modernBackground(color: Int, radius: Float = 22f) =
+        GradientDrawable().apply { setColor(color); cornerRadius = radius }
+
+    private fun showModern(stage: String) {
+        if (BuildConfig.ENABLE_DIAGNOSTIC_LOGGING) return
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            main.post { showModern(stage) }
+            return
+        }
+        modernTitle?.text = when (stage) {
+            "mrz" -> "Машиночитаемая зона"
+            "mrzerror" -> "Не удалось распознать"
+            "nfc" -> "Чтение чипа"
+            "nfcerror" -> "Чтение прервано"
+            "nfcdone" -> "Чтение завершено"
+            else -> "Подтверждение личности"
+        }
+        modernIcon?.apply {
+            text = when (stage) {
+                "nfcdone" -> "✓"
+                "mrzerror", "nfcerror" -> "!"
+                "nfc" -> "▣"
+                else -> "▤"
+            }
+            setTextColor(when (stage) {
+                "nfcdone" -> Color.rgb(22,199,132)
+                "mrzerror", "nfcerror" -> Color.rgb(220,91,77)
+                else -> Color.rgb(20,100,172)
+            })
+        }
+        modernMessage?.text = when (stage) {
+            "mrz" -> "Наведите камеру на паспорт"
+            "mrzerror" -> "Не удалось прочитать строки"
+            "nfc" -> "Приложите паспорт к телефону"
+            "nfcerror" -> "Соединение с чипом потеряно"
+            "nfcdone" -> "Чип проверен"
+            else -> "Подготовьте паспорт"
+        }
+        modernHint?.text = when (stage) {
+            "mrz" -> "Расположите машиночитаемую зону в рамке"
+            "mrzerror" -> "Попробуйте другое освещение"
+            "nfc" -> "Удерживайте до завершения проверки. Не убирайте паспорт."
+            "nfcerror" -> "Приложите паспорт ещё раз. Повторное фото не требуется."
+            "nfcdone" -> "Чтение и Chip Authentication завершены. Можно убрать паспорт."
+            else -> "Понадобятся камера и NFC"
+        }
+        modernAction?.apply {
+            visibility = if (stage == "nfc" || stage == "nfcdone") View.GONE else View.VISIBLE
+            text = when (stage) {
+                "mrzerror" -> "Сфотографировать повторно"
+                "nfcerror" -> "Повторить чтение"
+                else -> "Начать проверку"
+            }
+            setOnClickListener {
+                if (stage == "nfcerror") showModern("nfc")
+                else { showModern("mrz"); captureMrz() }
+            }
+        }
+    }
+
+    private fun installModernUi() {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.rgb(248,250,253))
+        }
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(32,54,24,28)
+            setBackgroundColor(Color.rgb(16,43,82))
+        }
+        header.addView(TextView(this).apply {
+            text = "▤  PassAuth"; textSize = 27f
+            setTextColor(Color.WHITE); setTypeface(null, Typeface.BOLD)
+        })
+        modernTitle = TextView(this).apply {
+            textSize = 21f; setTextColor(Color.WHITE)
+            setTypeface(null, Typeface.BOLD); setPadding(0,30,0,0)
+        }
+        header.addView(modernTitle)
+        root.addView(header)
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = android.view.Gravity.CENTER
+            setPadding(20,36,20,36)
+            background = modernBackground(Color.WHITE)
+        }
+        modernIcon = TextView(this).apply {
+            textSize = 104f; gravity = android.view.Gravity.CENTER
+            background = modernBackground(Color.rgb(237,246,255), 180f)
+        }
+        card.addView(modernIcon, LinearLayout.LayoutParams(240,240))
+        modernMessage = TextView(this).apply {
+            textSize = 21f; setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.rgb(21,46,80))
+            gravity = android.view.Gravity.CENTER
+            setPadding(0,36,0,12)
+        }
+        card.addView(modernMessage)
+        modernHint = TextView(this).apply {
+            textSize = 15f; setTextColor(Color.rgb(101,117,138))
+            gravity = android.view.Gravity.CENTER
+        }
+        card.addView(modernHint)
+        root.addView(card, LinearLayout.LayoutParams(-1,0,1f).apply {
+            setMargins(20,22,20,12)
+        })
+        modernAction = Button(this).apply {
+            setTextColor(Color.WHITE)
+            background = modernBackground(Color.rgb(20,100,172),18f)
+        }
+        root.addView(modernAction, LinearLayout.LayoutParams(-1,64).apply {
+            setMargins(20,8,20,40)
+        })
+        setContentView(root)
+        showModern("start")
+    }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (!BuildConfig.ENABLE_DIAGNOSTIC_LOGGING)
@@ -129,6 +254,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
         layout.addView(logView)
         scroll.addView(layout)
         setContentView(scroll)
+        if (!BuildConfig.ENABLE_DIAGNOSTIC_LOGGING) installModernUi()
         ViewCompat.requestApplyInsets(scroll)
         File(filesDir, "last-crash.txt").takeIf { it.exists() }?.let {
             appendLog("Previous crash:\n" + it.readText())
@@ -344,6 +470,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
                         mrz = parsed
                         mrzView.text = "Document number: ${parsed.number}\nBirth: ${parsed.birth}\nExpiry: ${parsed.expiry}"
                         status.text = "MRZ validated. Hold passport near NFC reader."
+                        showModern("nfc")
                     }
                     if (image !== bitmap) image.recycle()
                     return Pair(true, lines.size)
@@ -352,7 +479,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
                 if (image !== bitmap) image.recycle()
             }
             reportStage("mrz", false, "MRZ could not be recognized or failed check-digit validation.")
-            main.post { status.text = "MRZ not validated. Check diagnostic log." }
+            main.post { status.text = "MRZ not validated. Check diagnostic log."; showModern("mrzerror") }
             return Pair(false, found)
         } finally {
             recognizer.close()
@@ -394,6 +521,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
         if (requestCode != CAMERA_REQUEST) return
         if (resultCode != RESULT_OK) {
             status.text = "Photo cancelled."
+            showModern("mrzerror")
             return
         }
         val file = pendingPhoto ?: return
@@ -404,11 +532,11 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
                 reportStage("photo", true, "Photo: ${bitmap.width} × ${bitmap.height} pixels. JPEG uploaded separately.")
                 sendCameraPhoto(bitmap)
                 val found = recognizePassauf(bitmap)
-                if (!found.first) main.post { status.text = "MRZ not found. Try again." }
+                if (!found.first) main.post { status.text = "MRZ not found. Try again."; showModern("mrzerror") }
             } catch (e: Throwable) {
                 reportStage("mrz", false, "MRZ could not be recognized or failed check-digit validation.")
                 appendError("MRZ recognition", e)
-                main.post { status.text = "MRZ recognition failed." }
+                main.post { status.text = "MRZ recognition failed."; showModern("mrzerror") }
             } finally { file.delete() }
         }
     }
@@ -447,6 +575,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
         }
         appendLog("ISO-DEP passport detected. Starting read.")
         status.text = "Reading passport..."
+        showModern("nfc")
         worker.execute {
             var lastNfcStep = "Initializing NFC"
             try {
@@ -520,7 +649,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
                     }
                 )
                 appendLog("Passport read completed. Chip Authentication verified=$chipAuthenticationVerified")
-                main.post { resultView.show(document, portrait) }
+                main.post { resultView.show(document, portrait); showModern(if (chipAuthenticationVerified) "nfcdone" else "nfcerror") }
                 main.post {
                     status.text = if (chipAuthenticationVerified)
                         "Chip Authentication verified by server."
@@ -529,7 +658,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
             } catch (e: Throwable) {
                 reportStage("nfc", false, "Last step: $lastNfcStep\nChip reading error: ${e.javaClass.simpleName}: ${e.message ?: "no details"}")
                 appendError("NFC passport read", e)
-                main.post { status.text = "Verification failed. See log below." }
+                main.post { status.text = "Verification failed. See log below."; showModern("nfcerror") }
             } finally {
                 synchronized(this) { busy = false }
             }
