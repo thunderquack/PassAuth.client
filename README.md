@@ -1,13 +1,13 @@
 # PassAuth
 
-PassAuth consists of a native Android passport scanner and a planned internet-accessible ASP.NET Core 11 verification backend.
+PassAuth consists of a native Android passport scanner and an ASP.NET Core 11 verification backend.
 
 - `android/`: MRZ recognition, NFC access, PACE/BAC and passport data acquisition.
-- `backend/` (planned): independent Passive Authentication and Chip Authentication verification, session management and HTTPS API.
+- `server/`: verification sessions and HTTPS API.
 
 No Telegram bot, Mini App or Telegram Serverless integration is used.
 
-The Android app currently reads passport data but does not prove document authenticity. Never treat NFC reading or client-side status as cryptographic verification.
+The Android app reads passport data and sends a server-generated ECDH Chip Authentication public-key challenge to the chip while the NFC session is open. The server does not yet verify a response under the resulting Secure Messaging channel, so this is not a completed Chip Authentication proof. Passive Authentication and CSCA validation are planned for a later phase. NFC reading and client-reported stages are not proof of authenticity.
 
 ## Android APK
 

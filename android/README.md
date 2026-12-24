@@ -1,7 +1,7 @@
 # Android companion
 
-Open android/ in Android Studio. Requires JDK 17 and Android SDK 35. This scaffold does not include Gradle wrapper binaries; use Android Studio / locally installed Gradle to create them.
+Open android/ in Android Studio. Requires JDK 17 and Android SDK 37.
 
-It handles passauth://scan?session=<32 lowercase hex> and displays a placeholder. No camera, MRZ, NFC parsing, cryptographic trust verification or return channel exists yet.
+It handles passauth://scan?session=<UUID>, scans MRZ, reads passport data through PACE/BAC, uploads the original data groups and sends a server-generated ECDH Chip Authentication public-key challenge to the chip when supported. The server-side response verification and Passive Authentication are not implemented yet.
 
 Custom schemes are interceptable. Plan verified HTTPS Android App Links for a production deployment.

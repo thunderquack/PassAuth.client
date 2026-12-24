@@ -352,42 +352,64 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
         worker.execute {
             var lastNfcStep = "Initializing NFC"
             try {
+                var portrait: Bitmap? = null
+                var chipChallengeSent = false
                 val document = PassportNfcReader.read(
                     iso, fields.number, fields.birth, fields.expiry, { step ->
                         lastNfcStep = step
                         appendLog(step)
-                    }, { _, _ ->
-                        // Точка продолжения: NFC открыт, JMRTD сохраняет PACE/BAC Secure Messaging.
-                        appendLog("NFC session retained for Chip Authentication.")
-                    }
-                )
-                appendLog("Passport read completed. Summary withheld from diagnostic log.")
-                reportStage("nfc", true, "DG1, DG2 and EF.SOD read successfully. DG14/DG15 are optional. Protocol: ${document.accessProtocol}; CA: ${document.chipAuthenticationAvailable}; AA: ${document.activeAuthenticationAvailable}.")
-                val portrait = try {
-                    PassportImageDecoder.decode(document)
-                } catch (e: Exception) {
-                    appendLog("Portrait decoding failed: " + e.javaClass.simpleName)
-                    null
-                }
-                appendLog("Portrait decoded: " + (portrait != null) + "; format: " + document.photoMime)
-                if (portrait != null) {
-                    val currentSession = sessionId
-                    if (currentSession != null) {
+                    }, { service, readDocument ->
+                        reportStage("nfc", true,
+                            "DG1, DG2 and EF.SOD read successfully. Protocol: ${readDocument.accessProtocol}.")
+                        appendLog("NFC session retained for server-driven Chip Authentication.")
+                        portrait = try {
+                            PassportImageDecoder.decode(readDocument)
+                        } catch (e: Exception) {
+                            appendLog("Portrait decoding failed: " + e.javaClass.simpleName)
+                            null
+                        }
+
+                        val currentSession = sessionId
+                        val decodedPortrait = portrait
+                        if (currentSession == null || decodedPortrait == null) {
+                            reportStage("received", false, "Passport data could not be uploaded.")
+                            appendLog("Passport data upload skipped because session or portrait is unavailable.")
+                            return@read
+                        }
+
                         try {
-                            val code = PassportUploader.send(currentSession, document, portrait)
+                            val code = PassportUploader.send(currentSession, readDocument, decodedPortrait)
                             appendLog("Passport transfer HTTP $code")
-                            if (code != 204) reportStage("received", false, "HTTP $code: server rejected passport data.")
+                            if (code != 204) {
+                                reportStage("received", false, "Server rejected passport data (HTTP $code).")
+                                return@read
+                            }
                         } catch (e: Exception) {
                             appendLog("Passport transfer error: " + e.javaClass.simpleName)
                             reportStage("received", false, "Failed to process or upload NFC data.")
+                            return@read
+                        }
+
+                        try {
+                            val challenge = ChipAuthenticationClient.begin(currentSession)
+                            ChipAuthenticationClient.sendToChip(service, readDocument, challenge)
+                            chipChallengeSent = true
+                            reportStage("ca_challenge", true,
+                                "The server-generated Chip Authentication public-key challenge was sent to the chip. Chip authenticity is not yet verified.")
+                            appendLog("Server Chip Authentication challenge accepted by the NFC chip.")
+                        } catch (e: Exception) {
+                            reportStage("ca_challenge", false, "Chip Authentication challenge could not be sent to the chip.")
+                            appendLog("Chip Authentication challenge failed: " + e.javaClass.simpleName)
                         }
                     }
-                } else {
-                    appendLog("No decoded portrait available for server transfer.")
-                    reportStage("received", false, "Failed to process or upload NFC data.")
-                }
+                )
+                appendLog("Passport read completed. Summary withheld from diagnostic log.")
                 main.post { resultView.show(document, portrait) }
-                main.post { status.text = "Passport data read. Authenticity not yet verified." }
+                main.post {
+                    status.text = if (chipChallengeSent)
+                        "CA challenge sent to chip. Authenticity not yet verified."
+                    else "Passport data read. Authenticity not yet verified."
+                }
             } catch (e: Throwable) {
                 reportStage("nfc", false, "Last step: $lastNfcStep\nChip reading error: ${e.javaClass.simpleName}: ${e.message ?: "no details"}")
                 appendError("NFC passport read", e)
