@@ -255,7 +255,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
             }
             reportStage("mrz", false, "MRZ не распознана или не прошла проверку контрольных цифр.")
             main.post { status.text = "MRZ not validated. Check diagnostic log." }
-            return Pair(found > 0, found)
+            return Pair(false, found)
         } finally {
             recognizer.close()
         }
@@ -350,9 +350,13 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
         appendLog("ISO-DEP passport detected. Starting read.")
         status.text = "Reading passport..."
         worker.execute {
+            var lastNfcStep = "Инициализация NFC"
             try {
                 val document = PassportNfcReader.read(
-                    iso, fields.number, fields.birth, fields.expiry, ::appendLog
+                    iso, fields.number, fields.birth, fields.expiry, { step ->
+                        lastNfcStep = step
+                        appendLog(step)
+                    }
                 )
                 appendLog("Passport read completed. Summary withheld from diagnostic log.")
                 reportStage("nfc", true, "DG1, DG2 и EF.SOD считаны. DG14/DG15 необязательны. Протокол: ${document.accessProtocol}; CA: ${document.chipAuthenticationAvailable}; AA: ${document.activeAuthenticationAvailable}.")
@@ -382,7 +386,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
                 main.post { resultView.show(document, portrait) }
                 main.post { status.text = "Passport data read. Authenticity not yet verified." }
             } catch (e: Throwable) {
-                reportStage("nfc", false, "Ошибка чтения чипа: ${e.javaClass.simpleName}: ${e.message ?: "нет описания"}")
+                reportStage("nfc", false, "Последний шаг: $lastNfcStep\nОшибка чтения чипа: ${e.javaClass.simpleName}: ${e.message ?: "нет описания"}")
                 appendError("NFC passport read", e)
                 main.post { status.text = "Verification failed. See log below." }
             } finally {
