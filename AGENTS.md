@@ -25,7 +25,7 @@ PassAuth is a native Android electronic passport scanner and a planned internet-
 
 ## Current phase
 
-Android reads MRZ and passport data through PACE/BAC and uploads the original data groups to the ASP.NET Core server. For supported ECDH Chip Authentication suites, the server creates an ephemeral terminal public-key challenge and Android sends it to the chip through the still-open JMRTD NFC session. This records challenge transmission only; server-side verification of a response under the resulting Secure Messaging channel is not implemented yet. Passive Authentication and CSCA validation are planned for a later phase.
+Android reads MRZ and passport data through PACE/BAC and uploads the original data groups to the ASP.NET Core server. For supported ECDH Chip Authentication suites, the server creates an ephemeral terminal public-key challenge and Android sends it to the chip through the still-open JMRTD NFC session. The server then sends a one-time Secure Messaging probe through Android and verifies the returned response MAC. Passive Authentication and CSCA validation are planned for a later phase.
 
 ## Licensing
 

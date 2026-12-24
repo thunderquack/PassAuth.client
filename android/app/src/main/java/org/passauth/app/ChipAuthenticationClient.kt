@@ -1,6 +1,7 @@
 package org.passauth.app
 
 import android.util.Base64
+import android.nfc.tech.IsoDep
 import org.bouncycastle.asn1.DERBitString
 import org.bouncycastle.asn1.x509.SubjectPublicKeyInfo
 import org.jmrtd.PassportService
@@ -45,6 +46,47 @@ internal object ChipAuthenticationClient {
             )
         } finally {
             connection.disconnect()
+        }
+    }
+
+    fun sendProbeAndSubmitResponse(iso: IsoDep, sessionId: UUID) {
+        val probeConnection = URL(BuildConfig.PASSAUTH_BACKEND_URL +
+            "/api/sessions/$sessionId/chip-authentication/probe").openConnection() as HttpURLConnection
+        val probeApdu = try {
+            probeConnection.requestMethod = "POST"
+            probeConnection.connectTimeout = 15000
+            probeConnection.readTimeout = 15000
+            probeConnection.instanceFollowRedirects = false
+            val code = probeConnection.responseCode
+            if (code != HttpURLConnection.HTTP_OK) {
+                throw IllegalStateException("Server did not issue the Chip Authentication probe (HTTP $code).")
+            }
+            val json = probeConnection.inputStream.bufferedReader(Charsets.UTF_8).use { JSONObject(it.readText()) }
+            Base64.decode(json.getString("apdu"), Base64.NO_WRAP)
+        } finally {
+            probeConnection.disconnect()
+        }
+
+        val responseApdu = iso.transceive(probeApdu)
+        val responseConnection = URL(BuildConfig.PASSAUTH_BACKEND_URL +
+            "/api/sessions/$sessionId/chip-authentication/response").openConnection() as HttpURLConnection
+        try {
+            val body = JSONObject()
+                .put("responseApdu", Base64.encodeToString(responseApdu, Base64.NO_WRAP))
+                .toString()
+            responseConnection.requestMethod = "POST"
+            responseConnection.connectTimeout = 15000
+            responseConnection.readTimeout = 15000
+            responseConnection.instanceFollowRedirects = false
+            responseConnection.doOutput = true
+            responseConnection.setRequestProperty("Content-Type", "application/json")
+            responseConnection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+            val code = responseConnection.responseCode
+            if (code != HttpURLConnection.HTTP_NO_CONTENT) {
+                throw IllegalStateException("Server did not authenticate the Chip Authentication response (HTTP $code).")
+            }
+        } finally {
+            responseConnection.disconnect()
         }
     }
 

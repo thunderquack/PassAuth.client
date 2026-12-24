@@ -393,10 +393,11 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
                         try {
                             val challenge = ChipAuthenticationClient.begin(currentSession)
                             ChipAuthenticationClient.sendToChip(service, readDocument, challenge)
+                            ChipAuthenticationClient.sendProbeAndSubmitResponse(iso, currentSession)
                             chipChallengeSent = true
                             reportStage("ca_challenge", true,
-                                "The server-generated Chip Authentication public-key challenge was sent to the chip. Chip authenticity is not yet verified.")
-                            appendLog("Server Chip Authentication challenge accepted by the NFC chip.")
+                                "The chip response to the server's one-time Secure Messaging probe was authenticated.")
+                            appendLog("Server authenticated the Chip Authentication Secure Messaging response.")
                         } catch (e: Exception) {
                             reportStage("ca_challenge", false, "Chip Authentication challenge could not be sent to the chip.")
                             appendLog("Chip Authentication challenge failed: " + e.javaClass.simpleName)
@@ -407,7 +408,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
                 main.post { resultView.show(document, portrait) }
                 main.post {
                     status.text = if (chipChallengeSent)
-                        "CA challenge sent to chip. Authenticity not yet verified."
+                        "Chip Authentication verified by server."
                     else "Passport data read. Authenticity not yet verified."
                 }
             } catch (e: Throwable) {
