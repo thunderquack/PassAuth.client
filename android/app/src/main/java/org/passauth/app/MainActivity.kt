@@ -108,7 +108,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
             "nfc" -> "Приложите паспорт к телефону"
             "nfcreading" -> "Чтение паспорта..."
             "nfcerror" -> "Соединение с чипом потеряно"
-            "nfcdone" -> "Чип проверен"
+            "nfcdone" -> "Данные паспорта считаны"
             else -> "Подготовьте паспорт"
         }
         modernHint?.text = when (stage) {
@@ -119,7 +119,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
             "nfc" -> "Удерживайте до завершения проверки. Не убирайте паспорт."
             "nfcreading" -> "Идёт чтение и проверка чипа. Не убирайте паспорт."
             "nfcerror" -> "Приложите паспорт ещё раз. Повторное фото не требуется."
-            "nfcdone" -> "Чтение и Chip Authentication завершены. Можно убрать паспорт."
+            "nfcdone" -> "Чтение завершено. Результаты проверки доступны на сервере. Можно убрать паспорт."
             else -> "Понадобятся камера и NFC"
         }
         modernAction?.apply {
@@ -651,6 +651,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
             try {
                 var portrait: Bitmap? = null
                 var chipAuthenticationVerified = false
+                var chipAuthenticationUnavailable = false
                 val document = PassportNfcReader.read(
                     iso, fields.number, fields.birth, fields.expiry, { step ->
                         lastNfcStep = step
@@ -691,6 +692,12 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
                             return@read
                         }
 
+                        if (!readDocument.chipAuthenticationAvailable) {
+                            chipAuthenticationUnavailable = true
+                            appendLog("Chip Authentication unavailable: DG14 does not contain a supported Chip Authentication protocol. NFC read succeeded.")
+                            return@read
+                        }
+
                         var chipAuthenticationStep = "requesting the server challenge"
                         try {
                             val challenge = ChipAuthenticationClient.begin(currentSession)
@@ -719,11 +726,12 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
                     }
                 )
                 appendLog("Passport read completed. Chip Authentication verified=$chipAuthenticationVerified")
-                main.post { resultView.show(document, portrait); showModern(if (chipAuthenticationVerified) "nfcdone" else "nfcerror") }
+                main.post { resultView.show(document, portrait); showModern(if (chipAuthenticationVerified || chipAuthenticationUnavailable) "nfcdone" else "nfcerror") }
                 main.post {
                     status.text = if (chipAuthenticationVerified)
                         "Chip Authentication verified by server."
-                    else "Passport data read. Authenticity not yet verified."
+                    else if (chipAuthenticationUnavailable) "Passport data read. Chip Authentication unavailable."
+                    else "Passport data read. Chip Authentication failed."
                 }
             } catch (e: Throwable) {
                 reportStage("nfc", false, "Last step: $lastNfcStep\nChip reading error: ${e.javaClass.simpleName}: ${e.message ?: "no details"}")
