@@ -19,6 +19,14 @@ if (-not (Test-Path $envFile)) { throw 'Missing .env. Copy .env.example to .env.
 $line = Get-Content $envFile | Where-Object { $_ -match '^PASSAUTH_BACKEND_URL=' } | Select-Object -Last 1
 if (-not $line) { throw 'PASSAUTH_BACKEND_URL is missing in .env.' }
 $env:PASSAUTH_BACKEND_URL = ($line -split '=', 2)[1].Trim()
+foreach ($name in @('PASSAUTH_ENABLE_DIAGNOSTIC_LOGGING', 'PASSAUTH_ENABLE_MODERN_UI')) {
+    $line = Get-Content $envFile | Where-Object { $_ -match "^$name=" } | Select-Object -Last 1
+    if ($line) {
+        [Environment]::SetEnvironmentVariable($name, ($line -split '=', 2)[1].Trim(), 'Process')
+    } else {
+        [Environment]::SetEnvironmentVariable($name, $null, 'Process')
+    }
+}
 Push-Location $android
 try {
     & .\gradlew.bat --no-daemon :app:assembleDebug

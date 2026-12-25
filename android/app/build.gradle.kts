@@ -17,12 +17,16 @@ android {
     val diagnosticLogging = providers.environmentVariable("PASSAUTH_ENABLE_DIAGNOSTIC_LOGGING")
         .orElse("false").get().toBooleanStrictOrNull()
         ?: error("PASSAUTH_ENABLE_DIAGNOSTIC_LOGGING must be true or false.")
+    val modernUi = providers.environmentVariable("PASSAUTH_ENABLE_MODERN_UI")
+        .orElse("true").get().toBooleanStrictOrNull()
+        ?: error("PASSAUTH_ENABLE_MODERN_UI must be true or false.")
     buildFeatures {
         buildConfig = true
     }
     defaultConfig {
         buildConfigField("String", "PASSAUTH_BACKEND_URL", "\"$normalizedBackendUrl\"")
         buildConfigField("boolean", "ENABLE_DIAGNOSTIC_LOGGING", diagnosticLogging.toString())
+        buildConfigField("boolean", "ENABLE_MODERN_UI", modernUi.toString())
         applicationId = "org.passauth.app"
         minSdk = 24
         targetSdk = 35
@@ -61,5 +65,3 @@ dependencies {
     implementation("androidx.camera:camera-view:1.4.2")
     implementation("androidx.lifecycle:lifecycle-runtime:2.9.0")
 }
-
-

@@ -76,7 +76,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
         GradientDrawable().apply { setColor(color); cornerRadius = radius }
 
     private fun showModern(stage: String) {
-        if (BuildConfig.ENABLE_DIAGNOSTIC_LOGGING) return
+        if (!BuildConfig.ENABLE_MODERN_UI) return
         if (Looper.myLooper() != Looper.getMainLooper()) {
             main.post { showModern(stage) }
             return
@@ -310,7 +310,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
         layout.addView(logView)
         scroll.addView(layout)
         setContentView(scroll)
-        if (!BuildConfig.ENABLE_DIAGNOSTIC_LOGGING) installModernUi()
+        if (BuildConfig.ENABLE_MODERN_UI) installModernUi()
         ViewCompat.requestApplyInsets(scroll)
         File(filesDir, "last-crash.txt").takeIf { it.exists() }?.let {
             appendLog("Previous crash:\n" + it.readText())
@@ -550,7 +550,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
         }
     }
     private fun captureMrz() {
-        if (!BuildConfig.ENABLE_DIAGNOSTIC_LOGGING && sessionId == null) {
+        if (BuildConfig.ENABLE_MODERN_UI && sessionId == null) {
             showModern("idle")
             return
         }
@@ -569,7 +569,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
                 putExtra(MediaStore.EXTRA_OUTPUT, uri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
             }
-            if (!BuildConfig.ENABLE_DIAGNOSTIC_LOGGING) intent.setClass(this, MrzCameraActivity::class.java)
+            if (BuildConfig.ENABLE_MODERN_UI) intent.setClass(this, MrzCameraActivity::class.java)
             startActivityForResult(intent, CAMERA_REQUEST)
             status.text = "Take a clear photo of the passport machine-readable zone."
         } catch (e: Throwable) {
