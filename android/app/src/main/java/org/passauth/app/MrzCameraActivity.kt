@@ -1,6 +1,7 @@
 package org.passauth.app
 
 import android.app.Activity
+import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
@@ -12,6 +13,7 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
+import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.camera.core.CameraSelector
@@ -36,7 +38,7 @@ class MrzCameraActivity : Activity(), LifecycleOwner {
     private var camera: Camera? = null
     private var provider: ProcessCameraProvider? = null
     private var button: TextView? = null
-    private var flashButton: TextView? = null
+    private var flashButton: ImageButton? = null
     private var message: TextView? = null
     private var flashEnabled = false
     private fun dp(v:Int) = (v*resources.displayMetrics.density+0.5f).toInt()
@@ -67,6 +69,25 @@ class MrzCameraActivity : Activity(), LifecycleOwner {
         val preview=PreviewView(this).apply { scaleType=PreviewView.ScaleType.FILL_CENTER }
         frame.addView(preview,FrameLayout.LayoutParams(-1,-1))
         frame.addView(MrzGuideView(this),FrameLayout.LayoutParams(-1,-1))
+        flashButton=ImageButton(this).apply {
+            setImageResource(R.drawable.ic_flashlight)
+            imageTintList=ColorStateList.valueOf(Color.WHITE)
+            contentDescription="Включить подсветку"
+            background=GradientDrawable().apply {
+                shape=GradientDrawable.OVAL
+                setColor(Color.rgb(28,66,108))
+                setStroke(dp(1),Color.rgb(145,177,210))
+            }
+            scaleType=android.widget.ImageView.ScaleType.CENTER_INSIDE
+            setPadding(dp(15),dp(15),dp(15),dp(15))
+            isClickable=true
+            isFocusable=true
+            visibility=View.GONE
+            setOnClickListener { toggleFlash() }
+        }
+        frame.addView(flashButton,FrameLayout.LayoutParams(dp(56),dp(56),Gravity.END or Gravity.CENTER_VERTICAL).apply {
+            marginEnd=dp(16)
+        })
         root.addView(frame,LinearLayout.LayoutParams(-1,0,1f))
         val footer=LinearLayout(this).apply {
             orientation=LinearLayout.VERTICAL
@@ -80,21 +101,6 @@ class MrzCameraActivity : Activity(), LifecycleOwner {
             setTextColor(Color.WHITE)
         }
         footer.addView(message)
-        flashButton=TextView(this).apply {
-            text="Включить подсветку"
-            textSize=15f
-            gravity=Gravity.CENTER
-            setTextColor(Color.WHITE)
-            background=GradientDrawable().apply {
-                setColor(Color.rgb(28,66,108))
-                cornerRadius=dp(12).toFloat()
-            }
-            isClickable=true
-            isFocusable=true
-            visibility=View.GONE
-            setOnClickListener { toggleFlash() }
-        }
-        footer.addView(flashButton,LinearLayout.LayoutParams(-1,dp(48)).apply { topMargin=dp(12) })
         button=TextView(this).apply {
             text="Сфотографировать"
             textSize=17f
@@ -136,7 +142,7 @@ class MrzCameraActivity : Activity(), LifecycleOwner {
         if (!activeCamera.cameraInfo.hasFlashUnit()) return
         flashEnabled=!flashEnabled
         activeCamera.cameraControl.enableTorch(flashEnabled)
-        flashButton?.text=if (flashEnabled) "Выключить подсветку" else "Включить подсветку"
+        flashButton?.contentDescription=if (flashEnabled) "Выключить подсветку" else "Включить подсветку"
     }
     private fun takePhoto() {
         val camera=capture ?: return
@@ -168,7 +174,7 @@ class MrzCameraActivity : Activity(), LifecycleOwner {
         if (flashEnabled) {
             flashEnabled=false
             camera?.cameraControl?.enableTorch(false)
-            flashButton?.text="Включить подсветку"
+            flashButton?.contentDescription="Включить подсветку"
         }
         lifecycleRegistry.currentState=Lifecycle.State.STARTED
         super.onPause()
