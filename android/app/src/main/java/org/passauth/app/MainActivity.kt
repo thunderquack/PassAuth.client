@@ -48,6 +48,8 @@ import java.util.concurrent.Executors
 import java.util.logging.Level
 import java.util.logging.Logger
 
+private data class MrzData(val number: String, val birth: String, val expiry: String)
+
 class MainActivity : Activity(), NfcAdapter.ReaderCallback {
     private val worker = Executors.newSingleThreadExecutor()
     private val diagnosticUploader = Executors.newSingleThreadExecutor()
@@ -71,6 +73,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
     private var modernHint: TextView? = null
     private var modernAction: TextView? = null
     private var modernSpinner: ProgressBar? = null
+    private var legacyRetryButton: Button? = null
 
     private fun modernBackground(color: Int, radius: Float = 22f) =
         GradientDrawable().apply { setColor(color); cornerRadius = radius }
@@ -85,6 +88,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
             "idle" -> "Подтверждение личности"
             "mrz" -> "Машиночитаемая зона"
             "mrzprocessing" -> "Обработка фотографии"
+            "mrzretry" -> "Ошибка связи"
             "mrzerror" -> "Не удалось распознать"
             "nfc" -> "Чтение чипа"
             "nfcreading" -> "Чтение чипа"
@@ -104,6 +108,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
             "idle" -> "Отсканируйте QR-код"
             "mrz" -> "Наведите камеру на паспорт"
             "mrzprocessing" -> "Обработка..."
+            "mrzretry" -> "Сервер не ответил"
             "mrzerror" -> "Не удалось прочитать строки"
             "nfc" -> "Приложите паспорт к телефону"
             "nfcreading" -> "Чтение паспорта..."
@@ -115,6 +120,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
             "idle" -> "Отсканируйте QR-код, предоставленный службой идентификации."
             "mrz" -> "Расположите машиночитаемую зону в рамке"
             "mrzprocessing" -> "Распознаём машиночитаемую зону. Подождите."
+            "mrzretry" -> "Фото сохранено. Нажмите «Повтор», чтобы повторить отправку."
             "mrzerror" -> "Попробуйте другое освещение"
             "nfc" -> "Удерживайте до завершения проверки. Не убирайте паспорт."
             "nfcreading" -> "Идёт чтение и проверка чипа. Не убирайте паспорт."
@@ -125,12 +131,14 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
         modernAction?.apply {
             visibility = if (stage == "idle" || stage == "nfc" || stage == "nfcreading" || stage == "mrzprocessing" || stage == "nfcdone") View.GONE else View.VISIBLE
             text = when (stage) {
+                "mrzretry" -> "Повтор"
                 "mrzerror" -> "Сфотографировать повторно"
                 "nfcerror" -> "Повторить чтение"
                 else -> "Начать проверку"
             }
             setOnClickListener {
-                if (stage == "nfcerror") showModern("nfc")
+                if (stage == "mrzretry") pendingPhoto?.let(::uploadMrzPhoto)
+                else if (stage == "nfcerror") showModern("nfc")
                 else { showModern("mrz"); captureMrz() }
             }
         }
@@ -276,6 +284,12 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
             text = "Scan passport machine-readable zone"
             setOnClickListener { captureMrz() }
         })
+        legacyRetryButton = Button(this).apply {
+            text = "Повтор"
+            visibility = View.GONE
+            setOnClickListener { pendingPhoto?.let(::uploadMrzPhoto) }
+        }
+        layout.addView(legacyRetryButton)
         layout.addView(Button(this).apply {
             text = "Сбросить сессию"
             setOnClickListener { resetSession() }
@@ -429,8 +443,8 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
     }
 
     // Передаём снимок сразу после камеры, даже если NFC-чип не прочитается.
-    private fun sendCameraPhoto(bitmap: Bitmap) {
-        val id = sessionId ?: return
+    private fun sendCameraPhoto(bitmap: Bitmap): MrzData? {
+        val id = sessionId ?: throw IllegalStateException("Verification session is unavailable.")
         val maxSide = maxOf(bitmap.width, bitmap.height)
         val scaled = if (maxSide > 1400) {
             val scale = 1400.0f / maxSide
@@ -440,24 +454,25 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
         try {
             val output = ByteArrayOutputStream()
             check(scaled.compress(Bitmap.CompressFormat.JPEG, 70, output))
-            val body = JSONObject()
-                .put("jpeg", Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP))
-                .toString()
             val connection = URL(BuildConfig.PASSAUTH_BACKEND_URL +
                 "/api/sessions/$id/photo").openConnection() as HttpURLConnection
             try {
                 connection.requestMethod = "POST"
                 connection.connectTimeout = 15000
-                connection.readTimeout = 15000
+                connection.readTimeout = 30000
                 connection.doOutput = true
                 connection.setRequestProperty("Content-Type", "application/json")
-                connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-                appendLog("Photo transfer HTTP " + connection.responseCode)
+                val body = JSONObject().put("jpeg", Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP))
+                connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                val code = connection.responseCode
+                appendLog("Photo and MRZ recognition HTTP $code")
+                if (code == HttpURLConnection.HTTP_UNPROCESSABLE_ENTITY) return null
+                if (code != HttpURLConnection.HTTP_OK) throw java.io.IOException("Recognition request failed with HTTP $code.")
+                val response = JSONObject(connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() })
+                return MrzData(response.getString("number"), response.getString("birth"), response.getString("expiry"))
             } finally {
                 connection.disconnect()
             }
-        } catch (e: Exception) {
-            appendLog("Photo transfer failed: " + e.javaClass.simpleName)
         } finally {
             if (scaled !== bitmap) scaled.recycle()
         }
@@ -509,44 +524,36 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
         appendLog(stage + ": " + e.javaClass.simpleName)
     }
 
-    private fun recognizePassauf(bitmap: Bitmap): Pair<Boolean, Int> {
-        val recognizer = MrzRecognizer.open(this) ?: error("passauf OCR-B model could not initialize")
-        try {
-            // Search the bottom of the passport first, then the whole image.
-            val startY = (bitmap.height * 0.58).toInt()
-            val lower = Bitmap.createBitmap(bitmap, 0, startY, bitmap.width, bitmap.height - startY)
-            val attempts = listOf(lower, bitmap)
-            var found = 0
-            for ((index, image) in attempts.withIndex()) {
-                val lines = recognizer.recognize(image)
-                appendLog("passauf OCR-B attempt=$index image=${image.width}x${image.height} lines=${lines.size}")
-                // Do not write MRZ contents to diagnostics.
-                found += lines.size
-                val parsed = MrzParser.parse(lines.joinToString("\n"))
-                if (parsed != null) {
-                    appendLog("passauf machine-readable zone validation: PASS")
-                    appendLog("TEST MACHINE-READABLE ZONE DATA: ${lines.joinToString(" | ")}")
-                    appendLog("TEST MACHINE-READABLE ZONE fields: documentNumber=${parsed.number}, birth=${parsed.birth}, expiry=${parsed.expiry}")
-                    reportStage("mrz", true, "Recognized machine-readable zone OCR lines:\n" +
-                        lines.joinToString("\n").take(500) +
-                        "\nDocument number: ${parsed.number}; date of birth: ${parsed.birth}; expiry date: ${parsed.expiry}.\nCheck digits validated.")
+    private fun uploadMrzPhoto(file: File) {
+        legacyRetryButton?.visibility = View.GONE
+        status.text = "Отправляем фото на распознавание..."
+        showModern("mrzprocessing")
+        worker.execute {
+            var bitmap: Bitmap? = null
+            try {
+                bitmap = BitmapFactory.decodeFile(file.absolutePath) ?: error("Cannot decode camera photo")
+                val parsed = sendCameraPhoto(bitmap)
+                if (parsed == null) {
+                    file.delete()
+                    if (pendingPhoto == file) pendingPhoto = null
+                    main.post { legacyRetryButton?.visibility = View.GONE; status.text = "Не удалось распознать машиночитаемую зону. Сделайте новое фото."; showModern("mrzerror") }
+                } else {
+                    file.delete()
+                    if (pendingPhoto == file) pendingPhoto = null
                     main.post {
+                        legacyRetryButton?.visibility = View.GONE
                         mrz = parsed
                         mrzView.text = "Document number: ${parsed.number}\nBirth: ${parsed.birth}\nExpiry: ${parsed.expiry}"
-                        status.text = "Machine-readable zone validated. Hold passport near NFC reader."
+                        status.text = "Машиночитаемая зона проверена. Приложите паспорт к NFC."
                         showModern("nfc")
                     }
-                    if (image !== bitmap) image.recycle()
-                    return Pair(true, lines.size)
                 }
-                appendLog("passauf machine-readable zone validation: FAILED (attempt=$index)")
-                if (image !== bitmap) image.recycle()
+            } catch (e: Exception) {
+                appendLog("Photo recognition request failed: " + e.javaClass.simpleName)
+                main.post { legacyRetryButton?.visibility = View.VISIBLE; status.text = "Сервер не ответил. Нажмите «Повтор», чтобы повторить отправку фото."; showModern("mrzretry") }
+            } finally {
+                bitmap?.recycle()
             }
-            reportStage("mrz", false, "Machine-readable zone could not be recognized or failed check-digit validation.")
-            main.post { status.text = "Machine-readable zone not validated. Check diagnostic log."; showModern("mrzerror") }
-            return Pair(false, found)
-        } finally {
-            recognizer.close()
         }
     }
     private fun captureMrz() {
@@ -562,6 +569,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
             mrz = null
             resultView.clear()
             mrzView.text = ""
+            pendingPhoto?.delete()
             val file = File(cacheDir, "passport-capture.jpg")
             pendingPhoto = file
             val uri = FileProvider.getUriForFile(this, "$packageName.files", file)
@@ -594,21 +602,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
             return
         }
         val file = pendingPhoto ?: return
-        status.text = "Recognizing passport machine-readable zone..."
-        showModern("mrzprocessing")
-        worker.execute {
-            try {
-                val bitmap = BitmapFactory.decodeFile(file.absolutePath) ?: error("Cannot decode camera photo")
-                reportStage("photo", true, "Photo: ${bitmap.width} × ${bitmap.height} pixels. JPEG uploaded separately.")
-                sendCameraPhoto(bitmap)
-                val found = recognizePassauf(bitmap)
-                if (!found.first) main.post { status.text = "Machine-readable zone not found. Try again."; showModern("mrzerror") }
-            } catch (e: Throwable) {
-                reportStage("mrz", false, "Machine-readable zone could not be recognized or failed check-digit validation.")
-                appendError("Machine-readable zone recognition", e)
-                main.post { status.text = "Machine-readable zone recognition failed."; showModern("mrzerror") }
-            } finally { file.delete() }
-        }
+        uploadMrzPhoto(file)
     }
     private companion object {
         const val CAMERA_REQUEST = 702

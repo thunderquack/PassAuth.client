@@ -17,15 +17,7 @@ RUN yes | sdkmanager --licenses >/dev/null \
     && sdkmanager --channel=3 "platforms;android-37.0" "build-tools;36.0.0" "platform-tools"
 
 WORKDIR /work
-# Passauf is tracked as a Git-sourced dependency. SHA-1 upstream cannot be a
-# native submodule of this SHA-256 PassAuth repository.
-ARG PASSAUF_COMMIT=d738a328e0cf012567c6d6d9e8275d6d94380409
-RUN git clone --branch android https://github.com/aveao/passauf.git /work/third_party/passauf \
-    && cd /work/third_party/passauf \
-    && git checkout --detach "${PASSAUF_COMMIT}"
 COPY android/ /work/android/
-RUN mkdir -p /work/android/app/src/main/assets/tessdata \
-    && cp /work/third_party/passauf/android/app/src/main/assets/tessdata/ocrb.traineddata /work/android/app/src/main/assets/tessdata/ocrb.traineddata
 ARG PASSAUTH_CONFIG_HASH
 RUN --mount=type=secret,id=passauth_env,required=true \
     --mount=type=secret,id=android_debug_keystore,required=false \
