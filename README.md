@@ -63,10 +63,13 @@ sequenceDiagram
     S->>S: Validate EF.SOD and select the strongest supported suite
     S->>A: Protocol OID, keyId, temporary public key Q_T
     A->>C: Chip Authentication key-agreement APDUs and Q_T
+    rect rgba(100, 149, 237, 0.2)
+    note right of S: Shared Key generation
     C->>C: Derive Z = x(d_C Q_T)
     S->>S: Derive Z = x(d_T Q_C)
     S->>S: Derive K_ENC and K_MAC from Z
     C->>C: Derive K_ENC and K_MAC from Z
+    end
     S->>A: Protected GET CHALLENGE command with command MAC
     A->>C: Forward protected command
     C->>C: Generate random challenge, protect response, calculate MAC
