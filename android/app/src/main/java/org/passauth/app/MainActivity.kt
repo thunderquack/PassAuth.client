@@ -27,6 +27,7 @@ import android.widget.TextView
 import android.widget.ImageView
 import android.widget.ProgressBar
 import android.widget.FrameLayout
+import android.widget.PopupMenu
 import android.view.Gravity
 import android.view.View
 import android.graphics.Typeface
@@ -75,28 +76,37 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
     private var modernAction: TextView? = null
     private var modernSpinner: ProgressBar? = null
     private var legacyRetryButton: Button? = null
+    private var legacyScanButton: Button? = null
+    private var legacyResetButton: Button? = null
+    private var copyLogButton: Button? = null
+    private var clearLogButton: Button? = null
+    private var languageButton: TextView? = null
+    private var languageCode = "en"
+    private var currentModernStage = "idle"
+    private var currentChipAuthenticationOid: String? = null
+    private var statusStringResource = R.string.legacy_initial_status
+    private var statusStringArguments: Array<out Any> = emptyArray()
 
     private fun modernBackground(color: Int, radius: Float = 22f) =
         GradientDrawable().apply { setColor(color); cornerRadius = radius }
 
     private fun showModern(stage: String) {
+        currentModernStage = stage
         if (!BuildConfig.ENABLE_MODERN_UI) return
         if (Looper.myLooper() != Looper.getMainLooper()) {
             main.post { showModern(stage) }
             return
         }
-        modernTitle?.text = when (stage) {
-            "idle" -> "Подтверждение личности"
-            "mrz" -> "Машиночитаемая зона"
-            "mrzprocessing" -> "Обработка фотографии"
-            "mrzretry" -> "Ошибка связи"
-            "mrzerror" -> "Не удалось распознать"
-            "nfc" -> "Чтение чипа"
-            "nfcreading" -> "Чтение чипа"
-            "nfcerror" -> "Чтение прервано"
-            "nfcdone" -> "Чтение завершено"
-            else -> "Подтверждение личности"
-        }
+        modernTitle?.setText(when (stage) {
+            "mrz" -> R.string.modern_title_mrz
+            "mrzprocessing" -> R.string.modern_title_mrz_processing
+            "mrzretry" -> R.string.modern_title_mrz_retry
+            "mrzerror" -> R.string.modern_title_mrz_error
+            "nfc", "nfcreading" -> R.string.modern_title_nfc
+            "nfcerror" -> R.string.modern_title_nfc_error
+            "nfcdone" -> R.string.modern_title_nfc_done
+            else -> R.string.modern_title_idle
+        })
         modernSpinner?.visibility = if (stage == "mrzprocessing" || stage == "nfcreading") View.VISIBLE else View.GONE
         modernIcon?.visibility = if (stage == "mrzprocessing" || stage == "nfcreading") View.INVISIBLE else View.VISIBLE
         modernIcon?.setImageResource(when (stage) {
@@ -105,38 +115,36 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
             "nfc" -> R.drawable.passauth_nfc
             else -> R.drawable.passauth_passport
         })
-        modernMessage?.text = when (stage) {
-            "idle" -> "Отсканируйте QR-код"
-            "mrz" -> "Наведите камеру на паспорт"
-            "mrzprocessing" -> "Обработка..."
-            "mrzretry" -> "Сервер не ответил"
-            "mrzerror" -> "Не удалось прочитать строки"
-            "nfc" -> "Приложите паспорт к телефону"
-            "nfcreading" -> "Чтение паспорта..."
-            "nfcerror" -> "Соединение с чипом потеряно"
-            "nfcdone" -> "Данные паспорта считаны"
-            else -> "Подготовьте паспорт"
-        }
-        modernHint?.text = when (stage) {
-            "idle" -> "Отсканируйте QR-код, предоставленный службой идентификации."
-            "mrz" -> "Расположите машиночитаемую зону в рамке"
-            "mrzprocessing" -> "Распознаём машиночитаемую зону. Подождите."
-            "mrzretry" -> "Фото сохранено. Нажмите «Повтор», чтобы повторить отправку."
-            "mrzerror" -> "Попробуйте другое освещение"
-            "nfc" -> "Удерживайте до завершения проверки. Не убирайте паспорт."
-            "nfcreading" -> "Идёт чтение и проверка чипа. Не убирайте паспорт."
-            "nfcerror" -> "Приложите паспорт ещё раз. Повторное фото не требуется."
-            "nfcdone" -> "Чтение завершено. Результаты проверки доступны на сервере. Можно убрать паспорт."
-            else -> "Понадобятся камера и NFC"
-        }
+        modernMessage?.setText(when (stage) {
+            "mrz" -> R.string.modern_message_mrz
+            "mrzprocessing" -> R.string.modern_message_processing
+            "mrzretry" -> R.string.modern_message_mrz_retry
+            "mrzerror" -> R.string.modern_message_mrz_error
+            "nfc" -> R.string.modern_message_nfc
+            "nfcreading" -> R.string.modern_message_nfc_reading
+            "nfcerror" -> R.string.modern_message_nfc_error
+            "nfcdone" -> R.string.modern_message_nfc_done
+            else -> R.string.modern_message_idle
+        })
+        modernHint?.setText(when (stage) {
+            "mrz" -> R.string.modern_hint_mrz
+            "mrzprocessing" -> R.string.modern_hint_processing
+            "mrzretry" -> R.string.modern_hint_mrz_retry
+            "mrzerror" -> R.string.modern_hint_mrz_error
+            "nfc" -> R.string.modern_hint_nfc
+            "nfcreading" -> R.string.modern_hint_nfc_reading
+            "nfcerror" -> R.string.modern_hint_nfc_error
+            "nfcdone" -> R.string.modern_hint_nfc_done
+            else -> R.string.modern_hint_idle
+        })
         modernAction?.apply {
             visibility = if (stage == "idle" || stage == "nfc" || stage == "nfcreading" || stage == "mrzprocessing" || stage == "nfcdone") View.GONE else View.VISIBLE
-            text = when (stage) {
-                "mrzretry" -> "Повтор"
-                "mrzerror" -> "Сфотографировать повторно"
-                "nfcerror" -> "Повторить чтение"
-                else -> "Начать проверку"
-            }
+            setText(when (stage) {
+                "mrzretry" -> R.string.action_retry
+                "mrzerror" -> R.string.action_retake_photo
+                "nfcerror" -> R.string.action_retry_reading
+                else -> R.string.action_start_verification
+            })
             setOnClickListener {
                 if (stage == "mrzretry") pendingPhoto?.let(::uploadMrzPhoto)
                 else if (stage == "nfcerror") showModern("nfc")
@@ -146,6 +154,99 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density + 0.5f).toInt()
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLanguage.wrap(newBase))
+    }
+
+    private fun createLanguageButton(): TextView = TextView(this).apply {
+        textSize = 13f
+        gravity = Gravity.CENTER
+        setTypeface(null, Typeface.BOLD)
+        setTextColor(Color.WHITE)
+        setPadding(dp(12), dp(8), dp(12), dp(8))
+        background = modernBackground(Color.rgb(38, 64, 100), dp(9).toFloat())
+        isClickable = true
+        isFocusable = true
+        languageButton = this
+        updateLanguageButton()
+        setOnClickListener {
+            val languageResources = listOf(
+                R.string.language_english,
+                R.string.language_russian,
+                R.string.language_german,
+                R.string.language_kazakh
+            )
+            val popup = PopupMenu(this@MainActivity, this)
+            languageResources.forEachIndexed { index, resource ->
+                popup.menu.add(0, index, index, getString(resource))
+            }
+            popup.setOnMenuItemClickListener { item ->
+                val code = AppLanguage.supportedCodes.getOrNull(item.itemId)
+                if (code != null) changeLanguage(code)
+                code != null
+            }
+            popup.show()
+        }
+    }
+
+    private fun updateLanguageButton() {
+        languageButton?.apply {
+            text = languageCode.uppercase(Locale.ROOT)
+            contentDescription = getString(R.string.language_change)
+        }
+    }
+
+    private fun changeLanguage(code: String) {
+        if (code == languageCode) return
+        AppLanguage.saveLanguage(this, code)
+        AppLanguage.applyTo(this, code)
+        languageCode = code
+        refreshLocalizedUi()
+    }
+
+    private fun refreshLocalizedUi() {
+        updateLanguageButton()
+        if (BuildConfig.ENABLE_MODERN_UI) showModern(currentModernStage)
+        legacyScanButton?.setText(R.string.legacy_scan)
+        legacyRetryButton?.setText(R.string.legacy_retry)
+        legacyResetButton?.setText(R.string.legacy_reset_session)
+        copyLogButton?.setText(R.string.copy_diagnostic_log)
+        clearLogButton?.setText(R.string.clear_log)
+        renderStatus()
+        renderChipAuthenticationOid()
+        renderMrzValues()
+        if (::resultView.isInitialized) resultView.refreshLocalizedText()
+    }
+
+    private fun setStatus(resource: Int, vararg arguments: Any) {
+        statusStringResource = resource
+        statusStringArguments = arguments
+        renderStatus()
+    }
+
+    private fun renderStatus() {
+        if (::status.isInitialized) status.text = getString(statusStringResource, *statusStringArguments)
+    }
+
+    private fun setChipAuthenticationOid(oid: String?) {
+        currentChipAuthenticationOid = oid
+        renderChipAuthenticationOid()
+    }
+
+    private fun renderChipAuthenticationOid() {
+        if (!::chipAuthenticationOidView.isInitialized) return
+        chipAuthenticationOidView.text = currentChipAuthenticationOid?.let {
+            getString(R.string.chip_oid_value, it)
+        } ?: getString(R.string.chip_oid_pending)
+    }
+
+    private fun renderMrzValues() {
+        if (!::mrzView.isInitialized) return
+        mrzView.text = mrz?.let {
+            getString(R.string.mrz_values, it.number, it.birth, it.expiry)
+        } ?: ""
+    }
 
     private fun installModernUi() {
         window.statusBarColor = Color.rgb(16,43,82)
@@ -177,6 +278,8 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
             setTextColor(Color.WHITE)
             setTypeface(null, Typeface.BOLD)
         }, LinearLayout.LayoutParams(-2,-2).apply { leftMargin = dp(12) })
+        brand.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        brand.addView(createLanguageButton())
         header.addView(brand)
         modernTitle = TextView(this).apply {
             textSize = 19f
@@ -196,7 +299,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
         }
         modernIcon = ImageView(this).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER
-            contentDescription = "Иллюстрация паспорта"
+            contentDescription = getString(R.string.passport_illustration)
         }
         val illustration = FrameLayout(this)
         illustration.addView(modernIcon, FrameLayout.LayoutParams(-1,-1))
