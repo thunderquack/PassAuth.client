@@ -1,6 +1,7 @@
 package org.passauth.app
 
 import android.app.Activity
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.Paint
@@ -129,6 +130,10 @@ class MrzCameraActivity : Activity(), LifecycleOwner {
             })
     }
     override fun onStart() { super.onStart();lifecycleRegistry.currentState=Lifecycle.State.STARTED }
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        ViewCompat.requestApplyInsets(window.decorView)
+    }
     override fun onResume() { super.onResume();lifecycleRegistry.currentState=Lifecycle.State.RESUMED }
     override fun onPause() { lifecycleRegistry.currentState=Lifecycle.State.STARTED;super.onPause() }
     override fun onStop() { lifecycleRegistry.currentState=Lifecycle.State.CREATED;super.onStop() }

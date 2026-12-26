@@ -3,6 +3,7 @@ package org.passauth.app
 import android.app.Activity
 import android.Manifest
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.provider.MediaStore
 import androidx.core.content.FileProvider
 import android.graphics.BitmapFactory
@@ -341,6 +342,11 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
         handleLaunchIntent(intent)
     }
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        ViewCompat.requestApplyInsets(window.decorView)
+    }
+
     private fun handleLaunchIntent(launchIntent: Intent?) {
         val uri = launchIntent?.data ?: return
         if (uri.scheme != "passauth" || uri.host != "scan") return
@@ -435,10 +441,16 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
     }
 
     private fun describeChipAuthenticationFailure(step: String, error: Exception): String {
-        val reason = error.message?.replace(Regex("[\\r\\n\\t]+"), " ")
-            ?.take(500)
-            ?.takeIf { it.isNotBlank() }
-            ?: "No additional error message was provided."
+        val reasons = generateSequence<Throwable>(error) { it.cause }
+            .take(8)
+            .map { cause ->
+                val message = cause.message?.replace(Regex("[\\r\\n\\t]+"), " ")
+                    ?.take(350)
+                    ?.takeIf { it.isNotBlank() }
+                if (message == null) cause.javaClass.simpleName else "${cause.javaClass.simpleName}: $message"
+            }
+            .toList()
+        val reason = reasons.joinToString(" <- ").ifBlank { "No additional error message was provided." }.take(1000)
         return "Chip Authentication failed while $step (${error.javaClass.simpleName}): $reason"
     }
 
