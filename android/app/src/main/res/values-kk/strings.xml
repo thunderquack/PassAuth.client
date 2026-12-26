@@ -86,4 +86,13 @@
     <string name="capability_available">қолжетімді</string>
     <string name="capability_absent">жоқ</string>
     <string name="not_cryptographically_verified">КРИПТОГРАФИЯЛЫҚ ТЕКСЕРУ ОРЫНДАЛМАҒАН</string>
+    <string name="camera_mrz_title">Паспорттың машинамен оқылатын аймағын суретке түсіріңіз</string>
+    <string name="camera_mrz_hint">2 немесе 3 жолды жақтаудың ішіне орналастырыңыз</string>
+    <string name="camera_capture">Суретке түсіру</string>
+    <string name="camera_flash_on">Шамды қосу</string>
+    <string name="camera_flash_off">Шамды өшіру</string>
+    <string name="camera_open_error">Камераны ашу мүмкін болмады</string>
+    <string name="camera_capturing">Суретке түсірілуде...</string>
+    <string name="camera_capture_error">Суретке түсіру мүмкін болмады</string>
+    <string name="camera_retry">Қайталау</string>
 </resources>

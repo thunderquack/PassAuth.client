@@ -86,4 +86,13 @@
     <string name="capability_available">available</string>
     <string name="capability_absent">absent</string>
     <string name="not_cryptographically_verified">NOT CRYPTOGRAPHICALLY VERIFIED</string>
+    <string name="camera_mrz_title">Photograph the machine-readable zone of the passport</string>
+    <string name="camera_mrz_hint">Place 2 or 3 lines inside the frame</string>
+    <string name="camera_capture">Take photo</string>
+    <string name="camera_flash_on">Turn on flashlight</string>
+    <string name="camera_flash_off">Turn off flashlight</string>
+    <string name="camera_open_error">Unable to open camera</string>
+    <string name="camera_capturing">Taking photo...</string>
+    <string name="camera_capture_error">Unable to take photo</string>
+    <string name="camera_retry">Retry</string>
 </resources>

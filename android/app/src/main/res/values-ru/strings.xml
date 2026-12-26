@@ -86,4 +86,13 @@
     <string name="capability_available">доступна</string>
     <string name="capability_absent">отсутствует</string>
     <string name="not_cryptographically_verified">КРИПТОГРАФИЧЕСКАЯ ПРОВЕРКА НЕ ВЫПОЛНЕНА</string>
+    <string name="camera_mrz_title">Сфотографируйте машиночитаемую зону паспорта</string>
+    <string name="camera_mrz_hint">Поместите 2 или 3 строки в рамку</string>
+    <string name="camera_capture">Сфотографировать</string>
+    <string name="camera_flash_on">Включить подсветку</string>
+    <string name="camera_flash_off">Выключить подсветку</string>
+    <string name="camera_open_error">Не удалось открыть камеру</string>
+    <string name="camera_capturing">Фотографирование...</string>
+    <string name="camera_capture_error">Не удалось сделать снимок</string>
+    <string name="camera_retry">Повторить</string>
 </resources>

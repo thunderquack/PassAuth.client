@@ -86,4 +86,13 @@
     <string name="capability_available">verfügbar</string>
     <string name="capability_absent">nicht vorhanden</string>
     <string name="not_cryptographically_verified">NICHT KRYPTOGRAFISCH VERIFIZIERT</string>
+    <string name="camera_mrz_title">Fotografieren Sie die maschinenlesbare Zone des Reisepasses</string>
+    <string name="camera_mrz_hint">Positionieren Sie die 2 oder 3 Zeilen im Rahmen</string>
+    <string name="camera_capture">Foto aufnehmen</string>
+    <string name="camera_flash_on">Taschenlampe einschalten</string>
+    <string name="camera_flash_off">Taschenlampe ausschalten</string>
+    <string name="camera_open_error">Kamera konnte nicht geöffnet werden</string>
+    <string name="camera_capturing">Foto wird aufgenommen...</string>
+    <string name="camera_capture_error">Foto konnte nicht aufgenommen werden</string>
+    <string name="camera_retry">Wiederholen</string>
 </resources>

@@ -1,6 +1,7 @@
 package org.passauth.app
 
 import android.app.Activity
+import android.content.Context
 import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Color
@@ -32,6 +33,9 @@ import androidx.lifecycle.LifecycleRegistry
 import java.io.File
 
 class MrzCameraActivity : Activity(), LifecycleOwner {
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLanguage.wrap(newBase))
+    }
     private val lifecycleRegistry = LifecycleRegistry(this)
     override val lifecycle: Lifecycle get() = lifecycleRegistry
     private var capture: ImageCapture? = null
@@ -58,7 +62,7 @@ class MrzCameraActivity : Activity(), LifecycleOwner {
             insets
         }
         root.addView(TextView(this).apply {
-            text="Сфотографируйте машиночитаемую зону паспорта"
+            setText(R.string.camera_mrz_title)
             textSize=19f
             setTextColor(Color.WHITE)
             setTypeface(null,Typeface.BOLD)
@@ -72,7 +76,7 @@ class MrzCameraActivity : Activity(), LifecycleOwner {
         flashButton=ImageButton(this).apply {
             setImageResource(R.drawable.ic_flashlight)
             imageTintList=ColorStateList.valueOf(Color.WHITE)
-            contentDescription="Включить подсветку"
+            contentDescription=getString(R.string.camera_flash_on)
             background=GradientDrawable().apply {
                 shape=GradientDrawable.OVAL
                 setColor(Color.argb(155,28,66,108))
@@ -96,14 +100,14 @@ class MrzCameraActivity : Activity(), LifecycleOwner {
             setPadding(dp(20),dp(15),dp(20),dp(22))
         }
         message=TextView(this).apply {
-            text="Поместите 2 или 3 строки в рамку"
+            setText(R.string.camera_mrz_hint)
             textSize=14f
             gravity=Gravity.CENTER
             setTextColor(Color.WHITE)
         }
         footer.addView(message)
         button=TextView(this).apply {
-            text="Сфотографировать"
+            setText(R.string.camera_capture)
             textSize=17f
             gravity=Gravity.CENTER
             setTypeface(null,Typeface.BOLD)
@@ -133,7 +137,7 @@ class MrzCameraActivity : Activity(), LifecycleOwner {
                     flashButton?.visibility=if (camera?.cameraInfo?.hasFlashUnit() == true) View.VISIBLE else View.GONE
                 }
             } catch (e:Exception) {
-                message?.text="Не удалось открыть камеру"
+                message?.setText(R.string.camera_open_error)
                 button?.isEnabled=false
             }
         },ContextCompat.getMainExecutor(this))
@@ -143,13 +147,13 @@ class MrzCameraActivity : Activity(), LifecycleOwner {
         if (!activeCamera.cameraInfo.hasFlashUnit()) return
         flashEnabled=!flashEnabled
         activeCamera.cameraControl.enableTorch(flashEnabled)
-        flashButton?.contentDescription=if (flashEnabled) "Выключить подсветку" else "Включить подсветку"
+        flashButton?.contentDescription=getString(if (flashEnabled) R.string.camera_flash_off else R.string.camera_flash_on)
     }
     private fun takePhoto() {
         val camera=capture ?: return
         button?.isEnabled=false
         flashButton?.isEnabled=false
-        button?.text="Фотографирование..."
+        button?.setText(R.string.camera_capturing)
         val file=File(cacheDir,"passport-capture.jpg")
         camera.takePicture(ImageCapture.OutputFileOptions.Builder(file).build(),ContextCompat.getMainExecutor(this),
             object:ImageCapture.OnImageSavedCallback {
@@ -158,9 +162,9 @@ class MrzCameraActivity : Activity(), LifecycleOwner {
                     finish()
                 }
                 override fun onError(exception:androidx.camera.core.ImageCaptureException) {
-                    message?.text="Не удалось сделать снимок"
+                    message?.setText(R.string.camera_capture_error)
                     button?.isEnabled=true
-                    button?.text="Повторить"
+                    button?.setText(R.string.camera_retry)
                     flashButton?.isEnabled=true
                 }
             })
@@ -175,7 +179,7 @@ class MrzCameraActivity : Activity(), LifecycleOwner {
         if (flashEnabled) {
             flashEnabled=false
             camera?.cameraControl?.enableTorch(false)
-            flashButton?.contentDescription="Включить подсветку"
+            flashButton?.contentDescription=getString(R.string.camera_flash_on)
         }
         lifecycleRegistry.currentState=Lifecycle.State.STARTED
         super.onPause()
