@@ -85,7 +85,7 @@ internal class PassportResultView(context: Context) : LinearLayout(context) {
                     if (index % 2 == 0) Color.rgb(241, 245, 251) else Color.WHITE, 7
                 )
             }
-            row.addView(text(localizedFieldLabel(label).uppercase(), 11f, Color.rgb(89, 106, 128), true))
+            row.addView(text((localizedFieldLabel(label) ?: label).uppercase(), 11f, Color.rgb(89, 106, 128), true))
             row.addView(text(value.ifBlank { context.getString(R.string.not_specified) }, 16f, Color.rgb(23, 38, 63), true))
             rows.addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         }
