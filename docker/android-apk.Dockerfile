@@ -6,7 +6,7 @@ ENV ANDROID_SDK_ROOT=/opt/android-sdk
 ENV ANDROID_HOME=/opt/android-sdk
 ENV PATH="/opt/android-sdk/cmdline-tools/latest/bin:/opt/android-sdk/platform-tools:${PATH}"
 
-RUN apt-get update && apt-get install -y --no-install-recommends wget unzip git ca-certificates \
+RUN apt-get update && apt-get install -y --no-install-recommends wget unzip ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 RUN mkdir -p /opt/android-sdk/cmdline-tools \
     && wget -q "https://dl.google.com/android/repository/${ANDROID_CMDLINE_TOOLS_ZIP}" -O /tmp/tools.zip \

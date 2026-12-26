@@ -466,7 +466,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
                 connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
                 val code = connection.responseCode
                 appendLog("Photo and MRZ recognition HTTP $code")
-                if (code == HttpURLConnection.HTTP_UNPROCESSABLE_ENTITY) return null
+                if (code == 422) return null
                 if (code != HttpURLConnection.HTTP_OK) throw java.io.IOException("Recognition request failed with HTTP $code.")
                 val response = JSONObject(connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() })
                 return MrzData(response.getString("number"), response.getString("birth"), response.getString("expiry"))
