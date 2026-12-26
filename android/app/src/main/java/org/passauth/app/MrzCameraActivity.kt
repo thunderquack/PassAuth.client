@@ -81,7 +81,7 @@ class MrzCameraActivity : Activity(), LifecycleOwner {
         }
         footer.addView(message)
         flashButton=TextView(this).apply {
-            text="Включить вспышку"
+            text="Включить подсветку"
             textSize=15f
             gravity=Gravity.CENTER
             setTextColor(Color.WHITE)
@@ -135,8 +135,8 @@ class MrzCameraActivity : Activity(), LifecycleOwner {
         val activeCamera=camera ?: return
         if (!activeCamera.cameraInfo.hasFlashUnit()) return
         flashEnabled=!flashEnabled
-        capture?.flashMode=if (flashEnabled) ImageCapture.FLASH_MODE_ON else ImageCapture.FLASH_MODE_OFF
-        flashButton?.text=if (flashEnabled) "Выключить вспышку" else "Включить вспышку"
+        activeCamera.cameraControl.enableTorch(flashEnabled)
+        flashButton?.text=if (flashEnabled) "Выключить подсветку" else "Включить подсветку"
     }
     private fun takePhoto() {
         val camera=capture ?: return
@@ -164,7 +164,15 @@ class MrzCameraActivity : Activity(), LifecycleOwner {
         ViewCompat.requestApplyInsets(window.decorView)
     }
     override fun onResume() { super.onResume();lifecycleRegistry.currentState=Lifecycle.State.RESUMED }
-    override fun onPause() { lifecycleRegistry.currentState=Lifecycle.State.STARTED;super.onPause() }
+    override fun onPause() {
+        if (flashEnabled) {
+            flashEnabled=false
+            camera?.cameraControl?.enableTorch(false)
+            flashButton?.text="Включить подсветку"
+        }
+        lifecycleRegistry.currentState=Lifecycle.State.STARTED
+        super.onPause()
+    }
     override fun onStop() { lifecycleRegistry.currentState=Lifecycle.State.CREATED;super.onStop() }
     override fun onDestroy() { provider?.unbindAll();lifecycleRegistry.currentState=Lifecycle.State.DESTROYED;super.onDestroy() }
 }

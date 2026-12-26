@@ -471,7 +471,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
             try {
                 connection.requestMethod = "POST"
                 connection.connectTimeout = 15000
-                connection.readTimeout = 30000
+                connection.readTimeout = 90000
                 connection.doOutput = true
                 connection.setRequestProperty("Content-Type", "application/json")
                 val body = JSONObject().put("jpeg", Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP))
