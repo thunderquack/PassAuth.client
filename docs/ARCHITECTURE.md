@@ -9,7 +9,4 @@
 7. Passive Authentication, including EF.SOD signature, signed data group hash and CSCA trust-chain validation, is planned for a later phase.
 
 Server session and transport APIs, the server-generated Chip Authentication challenge, and server-side verification of the probe response are implemented. Passive Authentication remains unimplemented.
-No Telegram bot or Mini App is part of the system; Telegram is used only for admin sign-in.
 
-Do not log, place in URLs or otherwise expose passport numbers, MRZ, DG data, biometrics, credentials or session secrets.
-Chip authenticity does not by itself establish the identity of the human presenting the passport.
