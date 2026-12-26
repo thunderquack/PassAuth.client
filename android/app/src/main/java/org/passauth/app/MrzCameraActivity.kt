@@ -75,8 +75,8 @@ class MrzCameraActivity : Activity(), LifecycleOwner {
             contentDescription="Включить подсветку"
             background=GradientDrawable().apply {
                 shape=GradientDrawable.OVAL
-                setColor(Color.rgb(28,66,108))
-                setStroke(dp(1),Color.rgb(145,177,210))
+                setColor(Color.argb(155,28,66,108))
+                setStroke(dp(1),Color.argb(175,145,177,210))
             }
             scaleType=android.widget.ImageView.ScaleType.CENTER_INSIDE
             setPadding(dp(15),dp(15),dp(15),dp(15))
@@ -85,8 +85,9 @@ class MrzCameraActivity : Activity(), LifecycleOwner {
             visibility=View.GONE
             setOnClickListener { toggleFlash() }
         }
-        frame.addView(flashButton,FrameLayout.LayoutParams(dp(56),dp(56),Gravity.END or Gravity.CENTER_VERTICAL).apply {
-            marginEnd=dp(16)
+        frame.addView(flashButton,FrameLayout.LayoutParams(dp(56),dp(56),Gravity.START or Gravity.BOTTOM).apply {
+            marginStart=dp(16)
+            bottomMargin=dp(16)
         })
         root.addView(frame,LinearLayout.LayoutParams(-1,0,1f))
         val footer=LinearLayout(this).apply {
