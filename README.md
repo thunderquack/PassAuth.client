@@ -32,11 +32,11 @@ and MAC. The two Secure Messaging keys are derived independently using
 counters 1 and 2:
 
 $$
-K_{ENC} = \operatorname{Trunc}_{n}(H(Z \parallel \texttt{00000001}))
+K_{ENC} = \mathrm{Trunc}_{n}(H(Z \parallel \texttt{00000001}))
 $$
 
 $$
-K_{MAC} = \operatorname{Trunc}_{n}(H(Z \parallel \texttt{00000002}))
+K_{MAC} = \mathrm{Trunc}_{n}(H(Z \parallel \texttt{00000002}))
 $$
 
 For 2-key 3DES and AES-128, $H$ is SHA-1 and $n=16$ bytes. For AES-192 and
@@ -71,7 +71,7 @@ sequenceDiagram
     C->>C: Derive K_ENC and K_MAC from Z
     S->>A: Protected GET CHALLENGE command with command MAC
     A->>C: Forward protected command
-    C->>C: Generate random challenge; protect response and calculate MAC
+    C->>C: Generate random challenge, protect response, calculate MAC
     C->>A: Protected response with DO99, DO8E, optional DO87
     A->>S: Forward protected response
     S->>S: Check status and compare expected and received response MAC
