@@ -18,6 +18,7 @@ internal object AppLanguage {
     fun wrap(context: Context): Context {
         val systemTag = context.resources.configuration.locales[0].toLanguageTag()
         val language = resolve(savedLanguage(context), systemTag)
+        Locale.setDefault(Locale.forLanguageTag(language))
         return context.createConfigurationContext(configuration(context.resources.configuration, language))
     }
 

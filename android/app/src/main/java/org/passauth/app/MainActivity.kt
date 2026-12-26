@@ -353,6 +353,10 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        languageCode = AppLanguage.resolve(
+            AppLanguage.savedLanguage(this),
+            resources.configuration.locales[0].toLanguageTag()
+        )
         if (!BuildConfig.ENABLE_DIAGNOSTIC_LOGGING)
             Logger.getLogger("org.jmrtd").level = Level.OFF
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -383,47 +387,63 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
             setPadding(32, 36, 32, 32)
         }
         layout.setBackgroundColor(android.graphics.Color.rgb(246, 248, 252))
-        layout.addView(TextView(this).apply { text = "PassAuth"; textSize = 28f; setTextColor(android.graphics.Color.rgb(23, 38, 63)); setTypeface(null, android.graphics.Typeface.BOLD) })
-        layout.addView(Button(this).apply {
-            text = "Scan passport machine-readable zone"
+        val legacyHeader = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        legacyHeader.addView(TextView(this).apply {
+            text = "PassAuth"
+            textSize = 28f
+            setTextColor(Color.rgb(23, 38, 63))
+            setTypeface(null, Typeface.BOLD)
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        legacyHeader.addView(createLanguageButton())
+        layout.addView(legacyHeader)
+        legacyScanButton = Button(this).apply {
+            setText(R.string.legacy_scan)
             setOnClickListener { captureMrz() }
-        })
+        }
+        layout.addView(legacyScanButton)
         legacyRetryButton = Button(this).apply {
-            text = "Повтор"
+            setText(R.string.legacy_retry)
             visibility = View.GONE
             setOnClickListener { pendingPhoto?.let(::uploadMrzPhoto) }
         }
         layout.addView(legacyRetryButton)
-        layout.addView(Button(this).apply {
-            text = "Сбросить сессию"
+        legacyResetButton = Button(this).apply {
+            setText(R.string.legacy_reset_session)
             setOnClickListener { resetSession() }
-        })
-        status = TextView(this).apply { textSize = 17f; text = "Scan the machine-readable zone before using NFC." }
+        }
+        layout.addView(legacyResetButton)
+        status = TextView(this).apply { textSize = 17f }
+        setStatus(R.string.legacy_initial_status)
         status.setPadding(0, 12, 0, 12)
         layout.addView(status)
         chipAuthenticationOidView = TextView(this).apply {
             textSize = 14f
-            text = "Chip Authentication OID: ожидание чтения DG14"
             setTextColor(android.graphics.Color.rgb(44, 67, 102))
             setTextIsSelectable(true)
         }
+        renderChipAuthenticationOid()
         layout.addView(chipAuthenticationOidView)
         mrzView = TextView(this).apply { textSize = 15f; setTextIsSelectable(true) }
         layout.addView(mrzView)
         resultView = PassportResultView(this)
         layout.addView(resultView, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 20; bottomMargin = 20 })
-        layout.addView(Button(this).apply {
-            text = "Copy diagnostic log"
+        copyLogButton = Button(this).apply {
+            setText(R.string.copy_diagnostic_log)
             setOnClickListener {
                 (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
                     .setPrimaryClip(ClipData.newPlainText("PassAuth diagnostic log", logBuffer.toString()))
                 appendLog("Log copied to clipboard.")
             }
-        })
-        layout.addView(Button(this).apply {
-            text = "Clear log"
+        }
+        layout.addView(copyLogButton)
+        clearLogButton = Button(this).apply {
+            setText(R.string.clear_log)
             setOnClickListener { logBuffer.clear(); logView.text = "" }
-        })
+        }
+        layout.addView(clearLogButton)
         logView = TextView(this).apply { textSize = 12f; setTextIsSelectable(true) }
         layout.addView(logView)
         scroll.addView(layout)
@@ -460,14 +480,14 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
             return
         }
         if (busy) {
-            status.text = "Дождитесь завершения текущего чтения перед подключением новой сессии."
+            setStatus(R.string.session_busy)
             appendLog("Ignored new session link while NFC reading is in progress.")
             return
         }
         this.sessionId = null
         showModern("idle")
         appendLog("TEST SESSION TOKEN (UUID): $sessionId")
-        status.text = "Connecting to PassAuth server..."
+        setStatus(R.string.connecting)
         worker.execute {
             try {
                 val url = URL(BuildConfig.PASSAUTH_BACKEND_URL +
@@ -486,10 +506,10 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
                         } else {
                             showModern("idle")
                         }
-                        status.text = when (code) {
-                            204 -> "Connected to PassAuth session."
-                            404 -> "Session not found or expired."
-                            else -> "Server connection failed (HTTP $code)."
+                        when (code) {
+                            204 -> setStatus(R.string.connected)
+                            404 -> setStatus(R.string.session_not_found)
+                            else -> setStatus(R.string.server_http_failure, code)
                         }
                     }
                     appendLog("Session connection HTTP $code")
@@ -497,7 +517,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
                     connection.disconnect()
                 }
             } catch (e: Exception) {
-                main.post { status.text = "Cannot connect to PassAuth server." }
+                main.post { setStatus(R.string.cannot_connect) }
                 appendLog("Session connection error: " + e.javaClass.simpleName)
             }
         }
@@ -505,7 +525,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
 
     private fun resetSession() {
         if (busy) {
-            status.text = "Нельзя сбросить сессию во время чтения паспорта. Дождитесь завершения."
+            setStatus(R.string.reset_busy)
             return
         }
         appendLog("Session reset requested by operator.")
@@ -514,9 +534,9 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
         pendingPhoto?.delete()
         pendingPhoto = null
         resultView.clear()
-        mrzView.text = ""
-        chipAuthenticationOidView.text = "Chip Authentication OID: ожидание чтения DG14"
-        status.text = "Сессия сброшена. Откройте новую ссылку с сервера для подключения."
+        renderMrzValues()
+        setChipAuthenticationOid(null)
+        setStatus(R.string.session_reset)
         showModern("idle")
     }
     private fun reportStage(stage: String, successful: Boolean, details: String? = null) {
@@ -641,7 +661,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
 
     private fun uploadMrzPhoto(file: File) {
         legacyRetryButton?.visibility = View.GONE
-        status.text = "Отправляем фото на распознавание..."
+        setStatus(R.string.photo_processing)
         showModern("mrzprocessing")
         worker.execute {
             var bitmap: Bitmap? = null
@@ -651,21 +671,21 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
                 if (parsed == null) {
                     file.delete()
                     if (pendingPhoto == file) pendingPhoto = null
-                    main.post { legacyRetryButton?.visibility = View.GONE; status.text = "Не удалось распознать машиночитаемую зону. Сделайте новое фото."; showModern("mrzerror") }
+                    main.post { legacyRetryButton?.visibility = View.GONE; setStatus(R.string.mrz_not_recognized); showModern("mrzerror") }
                 } else {
                     file.delete()
                     if (pendingPhoto == file) pendingPhoto = null
                     main.post {
                         legacyRetryButton?.visibility = View.GONE
                         mrz = parsed
-                        mrzView.text = "Document number: ${parsed.number}\nBirth: ${parsed.birth}\nExpiry: ${parsed.expiry}"
-                        status.text = "Машиночитаемая зона проверена. Приложите паспорт к NFC."
+                        renderMrzValues()
+                        setStatus(R.string.mrz_verified)
                         showModern("nfc")
                     }
                 }
             } catch (e: Exception) {
                 appendLog("Photo recognition request failed: " + e.javaClass.simpleName)
-                main.post { legacyRetryButton?.visibility = View.VISIBLE; status.text = "Сервер не ответил. Нажмите «Повтор», чтобы повторить отправку фото."; showModern("mrzretry") }
+                main.post { legacyRetryButton?.visibility = View.VISIBLE; setStatus(R.string.photo_retry_send); showModern("mrzretry") }
             } finally {
                 bitmap?.recycle()
             }
@@ -683,7 +703,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
         try {
             mrz = null
             resultView.clear()
-            mrzView.text = ""
+            renderMrzValues()
             pendingPhoto?.delete()
             val file = File(cacheDir, "passport-capture.jpg")
             pendingPhoto = file
@@ -694,17 +714,17 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
             }
             if (BuildConfig.ENABLE_MODERN_UI) intent.setClass(this, MrzCameraActivity::class.java)
             startActivityForResult(intent, CAMERA_REQUEST)
-            status.text = "Take a clear photo of the passport machine-readable zone."
+            setStatus(R.string.take_clear_photo)
         } catch (e: Throwable) {
             appendError("Camera launch", e)
-            status.text = "Cannot start camera."
+            setStatus(R.string.cannot_start_camera)
         }
     }
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == CAMERA_PERMISSION_REQUEST) {
             if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) captureMrz()
-            else status.text = "Camera permission denied. Enable it in app settings."
+            else setStatus(R.string.camera_permission_denied)
         }
     }
     @Deprecated("Uses camera activity result")
@@ -712,7 +732,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode != CAMERA_REQUEST) return
         if (resultCode != RESULT_OK) {
-            status.text = "Photo cancelled."
+            setStatus(R.string.photo_cancelled)
             showModern("mrzerror")
             return
         }
@@ -753,7 +773,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
             busy = true
         }
         appendLog("ISO-DEP passport detected. Starting read.")
-        status.text = "Reading passport..."
+        setStatus(R.string.reading_passport)
         showModern("nfcreading")
         worker.execute {
             var lastNfcStep = "Initializing NFC"
@@ -810,7 +830,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
                         var chipAuthenticationStep = "requesting the server challenge"
                         try {
                             val challenge = ChipAuthenticationClient.begin(currentSession)
-                            main.post { chipAuthenticationOidView.text = "Chip Authentication OID: ${challenge.protocolOid}" }
+                            main.post { setChipAuthenticationOid(challenge.protocolOid) }
                             appendLog("TEST Chip Authentication protocol OID=${challenge.protocolOid}, keyId=${challenge.keyId}")
                             appendLog("TEST terminal ephemeral public key (Base64): ${challenge.terminalPublicKey}")
                             chipAuthenticationStep = "sending the server challenge to the chip"
@@ -837,15 +857,16 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
                 appendLog("Passport read completed. Chip Authentication verified=$chipAuthenticationVerified")
                 main.post { resultView.show(document, portrait); showModern(if (chipAuthenticationVerified || chipAuthenticationUnavailable) "nfcdone" else "nfcerror") }
                 main.post {
-                    status.text = if (chipAuthenticationVerified)
-                        "Chip Authentication verified by server."
-                    else if (chipAuthenticationUnavailable) "Passport data read. Chip Authentication unavailable."
-                    else "Passport data read. Chip Authentication failed."
+                    when {
+                        chipAuthenticationVerified -> setStatus(R.string.chip_auth_verified)
+                        chipAuthenticationUnavailable -> setStatus(R.string.chip_auth_unavailable)
+                        else -> setStatus(R.string.chip_auth_failed)
+                    }
                 }
             } catch (e: Throwable) {
                 reportStage("nfc", false, "Last step: $lastNfcStep\nChip reading error: ${e.javaClass.simpleName}: ${e.message ?: "no details"}")
                 appendError("NFC passport read", e)
-                main.post { status.text = "Verification failed. See log below."; showModern("nfcerror") }
+                main.post { setStatus(R.string.verification_failed); showModern("nfcerror") }
             } finally {
                 synchronized(this) { busy = false }
             }
