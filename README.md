@@ -1,11 +1,9 @@
-# PassAuth
+# PassAuth.client
 
-PassAuth consists of a native Android passport scanner and a verification server.
+`PassAuth.client` is the native Android passport scanner. It captures the passport photo, sends it to `PassAuth.server` for MRZ recognition and validation, opens the chip using PACE or BAC, and reads the passport data groups over NFC.
 
-- `android/`: passport photo capture, NFC access, PACE/BAC and passport data acquisition. MRZ OCR runs in the server's private OCR container.
-- `server/`: verification sessions and HTTPS API.
+The client relays Chip Authentication key-agreement and protected probe APDUs between the passport chip and `PassAuth.server`. The server manages verification sessions, performs Passive Authentication against imported ICAO CSCA certificates, and verifies the Chip Authentication response MAC.
 
-The Android app reads passport data, relays server-selected Chip Authentication key-agreement and protected probe APDUs over NFC, and returns the chip's response for server-side MAC verification. The server also performs Passive Authentication against the imported ICAO CSCA certificates.
 
 ## Chip Authentication
 
