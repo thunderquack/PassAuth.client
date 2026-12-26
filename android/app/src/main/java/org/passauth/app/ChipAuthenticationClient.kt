@@ -3,8 +3,10 @@ package org.passauth.app
 import android.util.Base64
 import android.nfc.tech.IsoDep
 import org.jmrtd.PassportService
+import org.jmrtd.APDULevelEACCACapable
 import org.jmrtd.lds.ChipAuthenticationInfo
 import org.jmrtd.lds.ChipAuthenticationPublicKeyInfo
+import org.jmrtd.lds.SecurityInfo
 import org.jmrtd.lds.icao.DG14File
 import org.jmrtd.protocol.EACCAAPDUSender
 import org.jmrtd.protocol.EACCAProtocol
@@ -28,6 +30,67 @@ internal data class ChipAuthenticationChallenge(
     val keyId: Int?,
     val terminalPublicKey: String
 )
+
+internal enum class ChipKeyAgreement { DH, ECDH }
+
+internal enum class ChipCipherSuite(val keyLengthBits: Int, val kdfDigest: String) {
+    TRIPLE_DES_2_KEY(128, "SHA-1"),
+    AES_128(128, "SHA-1"),
+    AES_192(192, "SHA-256"),
+    AES_256(256, "SHA-256")
+}
+
+internal data class ChipAuthenticationSuite(
+    val protocolOid: String,
+    val keyAgreement: ChipKeyAgreement,
+    val cipher: ChipCipherSuite
+)
+
+internal object ChipAuthenticationSuites {
+    val all: List<ChipAuthenticationSuite> = listOf(
+        ChipAuthenticationSuite("0.4.0.127.0.7.2.2.3.1.1", ChipKeyAgreement.DH, ChipCipherSuite.TRIPLE_DES_2_KEY),
+        ChipAuthenticationSuite("0.4.0.127.0.7.2.2.3.1.2", ChipKeyAgreement.DH, ChipCipherSuite.AES_128),
+        ChipAuthenticationSuite("0.4.0.127.0.7.2.2.3.1.3", ChipKeyAgreement.DH, ChipCipherSuite.AES_192),
+        ChipAuthenticationSuite("0.4.0.127.0.7.2.2.3.1.4", ChipKeyAgreement.DH, ChipCipherSuite.AES_256),
+        ChipAuthenticationSuite("0.4.0.127.0.7.2.2.3.2.1", ChipKeyAgreement.ECDH, ChipCipherSuite.TRIPLE_DES_2_KEY),
+        ChipAuthenticationSuite("0.4.0.127.0.7.2.2.3.2.2", ChipKeyAgreement.ECDH, ChipCipherSuite.AES_128),
+        ChipAuthenticationSuite("0.4.0.127.0.7.2.2.3.2.3", ChipKeyAgreement.ECDH, ChipCipherSuite.AES_192),
+        ChipAuthenticationSuite("0.4.0.127.0.7.2.2.3.2.4", ChipKeyAgreement.ECDH, ChipCipherSuite.AES_256)
+    )
+
+    private val byOid = all.associateBy(ChipAuthenticationSuite::protocolOid)
+
+    fun find(protocolOid: String): ChipAuthenticationSuite? = byOid[protocolOid]
+}
+
+internal fun resolveChipAuthenticationPublicKeyInfo(
+    securityInfos: Iterable<SecurityInfo>,
+    keyId: Int?
+): ChipAuthenticationPublicKeyInfo {
+    val matches = securityInfos.filterIsInstance<ChipAuthenticationPublicKeyInfo>()
+        .filter { it.keyId?.toInt() == keyId }
+    return when (matches.size) {
+        1 -> matches.single()
+        0 -> throw IllegalStateException("No Chip Authentication public key matches keyId $keyId.")
+        else -> throw IllegalStateException("More than one Chip Authentication public key matches keyId $keyId.")
+    }
+}
+
+internal fun sendChipAuthenticationPublicKey(
+    transport: APDULevelEACCACapable,
+    wrapper: SecureMessagingWrapper?,
+    suite: ChipAuthenticationSuite,
+    keyId: Int?,
+    terminalPublicKey: PublicKey
+) {
+    EACCAProtocol.sendPublicKey(
+        transport,
+        wrapper,
+        suite.protocolOid,
+        keyId?.let { BigInteger.valueOf(it.toLong()) },
+        terminalPublicKey
+    )
+}
 
 internal object ChipAuthenticationClient {
     fun begin(sessionId: UUID): ChipAuthenticationChallenge {
@@ -128,29 +191,25 @@ internal object ChipAuthenticationClient {
         val dg14 = DG14File(ByteArrayInputStream(dg14Bytes))
         val securityInfos = dg14.securityInfos
         val protocols = securityInfos.filterIsInstance<ChipAuthenticationInfo>()
+        val suite = ChipAuthenticationSuites.find(challenge.protocolOid)
+            ?: throw IllegalStateException("Server selected unsupported Chip Authentication protocol ${challenge.protocolOid}.")
         // The server pairs ChipAuthenticationInfo and ChipAuthenticationPublicKeyInfo
         // by keyId. JMRTD may expose the optional protocol keyId differently, so use
         // the numeric OID/version for the protocol and the server keyId for the public key.
         if (protocols.none {
-            it.version == 1 && it.objectIdentifier == challenge.protocolOid
+                it.version == 1 && it.objectIdentifier == suite.protocolOid
         }) throw IllegalStateException(
             "Server challenge protocol ${challenge.protocolOid}, version 1 was not found in DG14. " +
                 "Parsed Chip Authentication entries: " + protocols.joinToString { info ->
                     "OID=${info.objectIdentifier} (${info.protocolOIDString}), version=${info.version}, keyId=${info.keyId?.toString() ?: "null"}"
                 }
         )
-        val chipPublicKeyInfo = securityInfos.filterIsInstance<ChipAuthenticationPublicKeyInfo>().firstOrNull {
-            it.keyId?.toInt() == challenge.keyId
-        } ?: throw IllegalStateException(
-            "Matching Chip Authentication public key for server keyId ${challenge.keyId} is missing from DG14. " +
-                "Parsed public key IDs: " + securityInfos.filterIsInstance<ChipAuthenticationPublicKeyInfo>()
-                    .joinToString { it.keyId?.toString() ?: "null" }
-        )
+        val chipPublicKeyInfo = resolveChipAuthenticationPublicKeyInfo(securityInfos, challenge.keyId)
 
         val point = Base64.decode(challenge.terminalPublicKey, Base64.NO_WRAP)
         val terminalPublicKey: PublicKey = when (val chipPublicKey = chipPublicKeyInfo.subjectPublicKey) {
             is ECPublicKey -> {
-                require(challenge.protocolOid.startsWith("0.4.0.127.0.7.2.2.3.2.")) {
+                require(suite.keyAgreement == ChipKeyAgreement.ECDH) {
                     "DG14 has an EC key but the server selected a non-ECDH protocol."
                 }
                 val coordinateLength = (chipPublicKey.params.curve.field.fieldSize + 7) / 8
@@ -165,7 +224,7 @@ internal object ChipAuthenticationClient {
                     .generatePublic(ECPublicKeySpec(ECPoint(x, y), chipPublicKey.params))
             }
             is DHPublicKey -> {
-                require(challenge.protocolOid.startsWith("0.4.0.127.0.7.2.2.3.1.")) {
+                require(suite.keyAgreement == ChipKeyAgreement.DH) {
                     "DG14 has a DH key but the server selected a non-DH protocol."
                 }
                 require(point.isNotEmpty()) { "Invalid terminal DH public key in challenge." }
@@ -188,11 +247,11 @@ internal object ChipAuthenticationClient {
             ?: throw IllegalStateException("NFC secure messaging is not established.")
         val secureMessagingSender = service.secureMessagingAPDUSender
             ?: throw IllegalStateException("NFC APDU sender is not available.")
-        EACCAProtocol.sendPublicKey(
+        sendChipAuthenticationPublicKey(
             EACCAAPDUSender(secureMessagingSender),
             wrapper,
-            challenge.protocolOid,
-            challenge.keyId?.let { BigInteger.valueOf(it.toLong()) },
+            suite,
+            challenge.keyId,
             terminalPublicKey
         )
         val chipSecureMessagingWrapper = service.wrapper as? SecureMessagingWrapper

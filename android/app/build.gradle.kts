@@ -63,4 +63,5 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:1.4.2")
     implementation("androidx.camera:camera-view:1.4.2")
     implementation("androidx.lifecycle:lifecycle-runtime:2.9.0")
+    testImplementation("junit:junit:4.13.2")
 }

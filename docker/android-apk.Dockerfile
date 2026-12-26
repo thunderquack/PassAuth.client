@@ -28,7 +28,7 @@ RUN --mount=type=secret,id=passauth_env,required=true \
     && cd /work/android \
     && test -n "$PASSAUTH_CONFIG_HASH" \
     && set -a && . /run/secrets/passauth_env && set +a \
-    && ./gradlew --no-daemon :app:assembleDebug
+    && ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
 RUN mkdir -p /out && cp /work/android/app/build/outputs/apk/debug/app-debug.apk /out/passauth-debug.apk
 
 FROM scratch AS export
