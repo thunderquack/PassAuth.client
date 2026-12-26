@@ -15,6 +15,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.Camera
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
@@ -32,9 +33,12 @@ class MrzCameraActivity : Activity(), LifecycleOwner {
     private val lifecycleRegistry = LifecycleRegistry(this)
     override val lifecycle: Lifecycle get() = lifecycleRegistry
     private var capture: ImageCapture? = null
+    private var camera: Camera? = null
     private var provider: ProcessCameraProvider? = null
     private var button: TextView? = null
+    private var flashButton: TextView? = null
     private var message: TextView? = null
+    private var flashEnabled = false
     private fun dp(v:Int) = (v*resources.displayMetrics.density+0.5f).toInt()
     override fun onCreate(savedInstanceState:Bundle?) {
         super.onCreate(savedInstanceState)
@@ -76,6 +80,21 @@ class MrzCameraActivity : Activity(), LifecycleOwner {
             setTextColor(Color.WHITE)
         }
         footer.addView(message)
+        flashButton=TextView(this).apply {
+            text="Включить вспышку"
+            textSize=15f
+            gravity=Gravity.CENTER
+            setTextColor(Color.WHITE)
+            background=GradientDrawable().apply {
+                setColor(Color.rgb(28,66,108))
+                cornerRadius=dp(12).toFloat()
+            }
+            isClickable=true
+            isFocusable=true
+            visibility=View.GONE
+            setOnClickListener { toggleFlash() }
+        }
+        footer.addView(flashButton,LinearLayout.LayoutParams(-1,dp(48)).apply { topMargin=dp(12) })
         button=TextView(this).apply {
             text="Сфотографировать"
             textSize=17f
@@ -103,7 +122,8 @@ class MrzCameraActivity : Activity(), LifecycleOwner {
                     cameraPreview.surfaceProvider=preview.surfaceProvider
                     capture=ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY).build()
                     provider!!.unbindAll()
-                    provider!!.bindToLifecycle(this,CameraSelector.DEFAULT_BACK_CAMERA,cameraPreview,capture)
+                    camera=provider!!.bindToLifecycle(this,CameraSelector.DEFAULT_BACK_CAMERA,cameraPreview,capture)
+                    flashButton?.visibility=if (camera?.cameraInfo?.hasFlashUnit() == true) View.VISIBLE else View.GONE
                 }
             } catch (e:Exception) {
                 message?.text="Не удалось открыть камеру"
@@ -111,9 +131,17 @@ class MrzCameraActivity : Activity(), LifecycleOwner {
             }
         },ContextCompat.getMainExecutor(this))
     }
+    private fun toggleFlash() {
+        val activeCamera=camera ?: return
+        if (!activeCamera.cameraInfo.hasFlashUnit()) return
+        flashEnabled=!flashEnabled
+        capture?.flashMode=if (flashEnabled) ImageCapture.FLASH_MODE_ON else ImageCapture.FLASH_MODE_OFF
+        flashButton?.text=if (flashEnabled) "Выключить вспышку" else "Включить вспышку"
+    }
     private fun takePhoto() {
         val camera=capture ?: return
         button?.isEnabled=false
+        flashButton?.isEnabled=false
         button?.text="Фотографирование..."
         val file=File(cacheDir,"passport-capture.jpg")
         camera.takePicture(ImageCapture.OutputFileOptions.Builder(file).build(),ContextCompat.getMainExecutor(this),
@@ -126,6 +154,7 @@ class MrzCameraActivity : Activity(), LifecycleOwner {
                     message?.text="Не удалось сделать снимок"
                     button?.isEnabled=true
                     button?.text="Повторить"
+                    flashButton?.isEnabled=true
                 }
             })
     }
