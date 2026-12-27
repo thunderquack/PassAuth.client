@@ -164,6 +164,14 @@ sequenceDiagram
     S->>S: Check status and compare expected and received response MAC
 ```
 
+### Active Authentication
+
+Active Authentication is deliberately not implemented. Although the Android client can read DG15, PassAuth does not use its public key for Active Authentication.
+
+ICAO Doc 9303, Part 11, Section 6.1.2.1 specifies an eight-byte (64-bit) challenge for Active Authentication. PassAuth considers this challenge length insufficient for its remote verification assurance policy. If a particular passport offers only Active Authentication, PassAuth does not present its chip authenticity check as successful. Instead, it informs the operator that this passport provides a chip authentication mechanism that does not meet the verification assurance policy, allowing the operator to make an explicit decision to continue with a warning or reject the document.
+
+DG15 may be read and its integrity checked through Passive Authentication, but this does not constitute a successful Active Authentication check.
+
 ## Standards and protocols
 
 | Standard or protocol | Application in PassAuth |
