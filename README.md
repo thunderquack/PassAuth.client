@@ -1,12 +1,97 @@
-# PassAuth.client
+<p align="center">
+  <img src="assets/passauth-icon.svg" alt="PassAuth logo" width="104">
+</p>
 
-`PassAuth.client` is the native Android passport scanner. It captures the passport photo, sends it to `PassAuth.server` for MRZ recognition and validation, opens the chip using PACE or BAC, and reads the passport data groups over NFC.
+<h1 align="center">PassAuth</h1>
 
-The client relays Chip Authentication key-agreement and protected probe APDUs between the passport chip and `PassAuth.server`. The server manages verification sessions, performs Passive Authentication against imported ICAO CSCA certificates, and verifies the Chip Authentication response MAC.
+<p align="center"><strong>Remote biometric passport verification</strong></p>
+<p align="center">Based on ICAO Doc 9303</p>
+
+PassAuth is a client-server platform for remote verification of electronic passports, combining document recognition, NFC chip communication, cryptographic document authentication and operator-assisted identity verification.
+
+This repository contains the native Android client of PassAuth.
+
+## Live demonstration
+
+End-to-end passport verification showing the interaction between the Android application and the operator dashboard in real time.
 
 https://github.com/user-attachments/assets/17e0b7a4-f74d-44d9-b3f3-e9c149880807
 
-## Chip Authentication
+## Verification workflow
+
+1. **Verification session.** The operator creates a session, and the user opens it on an Android device using a QR code.
+2. **MRZ recognition.** The application captures the machine-readable zone (MRZ) of the passport. The server recognizes and validates it.
+3. **NFC chip reading.** The application establishes access to the electronic passport using Password Authenticated Connection Establishment (PACE) or Basic Access Control (BAC) and retrieves the signed passport data.
+4. **Passive Authentication.** The server verifies the digital signature, document signer trust and data-group integrity.
+5. **Chip Authentication.** Where supported by the document, the server verifies the responding chip using a cryptographic exchange relayed by the Android client.
+6. **Visual identity verification.** The operator compares the passport chip portrait with the person being verified and records the result.
+7. **Verification report.** The operator dashboard presents the verification outcome, individual check results, warnings and detailed cryptographic evidence.
+
+## System architecture
+
+```mermaid
+flowchart TB
+    P["Electronic passport"] <-->|NFC| A["Android client"]
+    A <-->|HTTPS| S
+    O["Web-based operator dashboard"] <-->|HTTPS| S
+    K["ICAO PKD / CSCA certificates"] --> T
+
+    subgraph S["PassAuth Server"]
+        direction TB
+        V["Verification session management"]
+        M["MRZ recognition engine"]
+        C["Cryptographic verification engine"]
+        T["PKI trust management"]
+        D[("Data storage")]
+        V --> M
+        V --> C
+        C --> T
+        V --- D
+        T --- D
+    end
+```
+
+The Android client handles camera capture, NFC communication and the user-facing verification flow. The server manages verification sessions, performs document recognition and cryptographic checks, and provides a web-based operator dashboard with real-time progress and detailed verification results.
+
+The server supports containerized deployment.
+
+## Security architecture
+
+The mobile client is not the authority that decides whether a passport is authentic. The verification decision is based on server-side checks of the cryptographic evidence received from the document.
+
+- **Session-bound verification.** Document evidence and cryptographic exchanges are associated with an individual verification session.
+- **Independent document authentication.** The server validates the signed passport data against its PKI trust infrastructure.
+- **Server-controlled Chip Authentication.** The server generates fresh key-agreement material and independently checks the protected chip response. The Android application relays APDUs between the server and the passport.
+- **Separation of concerns.** MRZ recognition, NFC access, document authentication and visual identity verification are distinct checks. Successful OCR or NFC access alone does not establish document authenticity.
+- **Operator review.** Cryptographic verification of an electronic passport is distinct from verifying that the person presenting it is its rightful holder.
+
+## Cryptographic verification
+
+### Passive Authentication
+
+Passive Authentication checks whether the passport data was signed by a trusted issuing authority and whether the received data groups match the signed information.
+
+The server:
+
+1. Verifies the CMS signature of the Document Security Object (EF.SOD) using the embedded Document Signer Certificate.
+2. Validates the Document Signer Certificate signature against an imported, trusted Country Signing Certification Authority (CSCA) certificate.
+3. Extracts the signed data-group hashes from EF.SOD.
+4. Recomputes the hashes of the received data groups and compares them with the signed values, including the identity data (DG1), facial image (DG2) and Chip Authentication public-key information (DG14), when present.
+
+```mermaid
+flowchart TD
+    CSCA["Trusted CSCA certificate"] -->|Validates certificate signature| DSC["Document Signer Certificate"]
+    DSC -->|Verifies CMS signature| SOD["EF.SOD"]
+    SOD -->|Signed reference hashes| Compare{"Hash comparison"}
+    DG["Received data groups"] --> H["Independent hash calculation"]
+    H --> Compare
+    Compare -->|Match| OK["Data integrity verified"]
+    Compare -->|Mismatch| FAIL["Verification failed"]
+```
+
+A successful Passive Authentication check establishes the authenticity and integrity of the verified signed data under the configured trust anchors. It does not by itself establish that the responding chip possesses the original private key. Chip Authentication addresses that separate question.
+
+### Chip Authentication
 
 The chip has a permanent key pair. Its private key never leaves the chip; its
 public key is read from DG14. The server creates a temporary key pair for the
@@ -79,10 +164,72 @@ sequenceDiagram
     S->>S: Check status and compare expected and received response MAC
 ```
 
-## Android APK
+## Standards and protocols
 
-Build with `pwsh ./build-apk-docker.ps1` on Windows or `./build-apk-docker.sh` on Linux. See `docs/ANDROID-BUILD.md`.
+| Standard or protocol | Application in PassAuth |
+| --- | --- |
+| ICAO Doc 9303 | Machine-readable travel documents and electronic passport security mechanisms |
+| ISO/IEC 14443 | Contactless communication with the passport chip |
+| ISO/IEC 7816 | Smart card commands and APDU communication |
+| PACE / BAC | Establishing access to electronic passport data |
+| X.509 / CMS | Certificate trust and signed document data |
+| DH / ECDH | Chip Authentication key agreement |
+| 3DES / AES | Secure Messaging cryptographic suites |
+
+## Android client
+
+The native Android application implements the user-facing document verification workflow and communicates with an electronic passport through NFC.
+
+### Capabilities
+
+- QR-based session initiation.
+- Camera-guided capture of the machine-readable zone.
+- NFC reading of EF.SOD and passport data groups DG1 and DG2, as well as DG14 and DG15 when available.
+- PACE and BAC chip access.
+- Chip Authentication APDU relay.
+- JPEG 2000 passport portrait decoding.
+- English, German, Russian and Kazakh interface localization.
+
+The client is written in Kotlin and uses Android CameraX, JMRTD and the Android NFC stack.
+
+### Requirements
+
+- Android 7.0 (API 24) or later.
+- NFC-compatible Android device with a camera.
+- Access to a running PassAuth server.
+
+### Build the Android APK
+
+The simplest build method uses Docker with Buildx and does not require a locally installed Android SDK or JDK.
+
+Copy `.env.example` to `.env` and configure `PASSAUTH_BACKEND_URL` for your PassAuth server.
+
+**Windows (PowerShell):**
+
+```powershell
+Copy-Item .env.example .env
+# Configure PASSAUTH_BACKEND_URL in .env before building.
+pwsh ./build-apk-docker.ps1
+```
+
+**Linux:**
+
+```bash
+cp .env.example .env
+# Configure PASSAUTH_BACKEND_URL in .env before building.
+bash ./build-apk-docker.sh
+```
+
+The resulting debug APK is written to:
+
+```text
+dist/android-apk/out/passauth-debug.apk
+```
+
+For development in Android Studio, open the [android](android/) directory. The project uses JDK 17 and Android SDK 37.
 
 ## License
 
-PolyForm Noncommercial License 1.0.0. Commercial use requires a separate license. See LICENSE and COMMERCIAL-LICENSE.md.
+PassAuth.client is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE).
+
+Commercial use requires a separate license. See [COMMERCIAL-LICENSE.md](COMMERCIAL-LICENSE.md).
