@@ -14,6 +14,10 @@
     <string name="modern_title_nfc">Chip wird gelesen</string>
     <string name="modern_title_nfc_error">Lesen unterbrochen</string>
     <string name="modern_title_nfc_done">Lesen abgeschlossen</string>
+    <string name="modern_title_operator_pending">Warten auf den Operator</string>
+    <string name="modern_title_operator_approved">Identität bestätigt</string>
+    <string name="modern_title_operator_rejected">Identität nicht bestätigt</string>
+    <string name="modern_title_operator_unavailable">Sitzung nicht verfügbar</string>
     <string name="modern_message_idle">QR-Code scannen</string>
     <string name="modern_message_start">Der Reisepass ist bereit zur Prüfung</string>
     <string name="modern_message_mrz">Kamera auf den Pass richten</string>
@@ -24,6 +28,10 @@
     <string name="modern_message_nfc_reading">Pass wird gelesen…</string>
     <string name="modern_message_nfc_error">Verbindung zum Chip unterbrochen</string>
     <string name="modern_message_nfc_done">Passdaten wurden gelesen</string>
+    <string name="modern_message_operator_pending">Reisepass wurde gelesen</string>
+    <string name="modern_message_operator_approved">Operator hat die Identität bestätigt</string>
+    <string name="modern_message_operator_rejected">Prüfung nicht bestätigt</string>
+    <string name="modern_message_operator_unavailable">Endergebnis konnte nicht abgerufen werden</string>
     <string name="modern_hint_idle">Scannen Sie den QR-Code des Identitätsdienstes.</string>
     <string name="modern_hint_start">Tippen Sie auf „Prüfung starten“, um die MRZ zu fotografieren und den Passchip auszulesen.</string>
     <string name="modern_hint_mrz">Die maschinenlesbare Zone im Rahmen platzieren.</string>
@@ -34,6 +42,10 @@
     <string name="modern_hint_nfc_reading">Chip wird gelesen und geprüft. Pass liegen lassen.</string>
     <string name="modern_hint_nfc_error">Halten Sie den Pass erneut an das Telefon. Ein neues Foto ist nicht nötig.</string>
     <string name="modern_hint_nfc_done">Lesen abgeschlossen. Ergebnisse sind auf dem Server verfügbar. Sie können den Pass entfernen.</string>
+    <string name="modern_hint_operator_pending">Der Operator prüft Ihre Identität. Lassen Sie diesen Bildschirm geöffnet.</string>
+    <string name="modern_hint_operator_approved">Der Operator hat Ihre Identität bestätigt. Sie können die App schließen.</string>
+    <string name="modern_hint_operator_rejected">Der Operator konnte nicht bestätigen, dass das Passfoto zu Ihnen gehört.</string>
+    <string name="modern_hint_operator_unavailable">Die Prüfungssitzung ist abgelaufen oder nicht mehr verfügbar.</string>
     <string name="modern_hint_default">Kamera und NFC werden benötigt.</string>
     <string name="action_retry">Wiederholen</string>
     <string name="action_retake_photo">Neues Foto aufnehmen</string>

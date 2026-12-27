@@ -55,6 +55,7 @@ private data class MrzData(val number: String, val birth: String, val expiry: St
 class MainActivity : Activity(), NfcAdapter.ReaderCallback {
     private val worker = Executors.newSingleThreadExecutor()
     private val diagnosticUploader = Executors.newSingleThreadExecutor()
+    @Volatile private var operatorPollingTask: java.util.concurrent.Future<*>? = null
     private val main = Handler(Looper.getMainLooper())
     private var adapter: NfcAdapter? = null
     @Volatile private var sessionId: UUID? = null
@@ -106,13 +107,19 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
             "nfc", "nfcreading" -> R.string.modern_title_nfc
             "nfcerror" -> R.string.modern_title_nfc_error
             "nfcdone" -> R.string.modern_title_nfc_done
+            "operatorpending" -> R.string.modern_title_operator_pending
+            "operatorapproved" -> R.string.modern_title_operator_approved
+            "operatorrejected" -> R.string.modern_title_operator_rejected
+            "operatorunavailable" -> R.string.modern_title_operator_unavailable
             else -> R.string.modern_title_idle
         })
-        modernSpinner?.visibility = if (stage == "mrzprocessing" || stage == "nfcreading") View.VISIBLE else View.GONE
-        modernIcon?.visibility = if (stage == "mrzprocessing" || stage == "nfcreading") View.INVISIBLE else View.VISIBLE
+        val isLoading = stage == "mrzprocessing" || stage == "nfcreading"
+        modernSpinner?.visibility = if (isLoading) View.VISIBLE else View.GONE
+        modernIcon?.visibility = if (isLoading) View.INVISIBLE else View.VISIBLE
         modernIcon?.setImageResource(when (stage) {
-            "nfcdone" -> R.drawable.passauth_success
-            "mrzerror", "nfcerror" -> R.drawable.passauth_error
+            "operatorpending" -> R.drawable.passauth_waiting
+            "nfcdone", "operatorapproved" -> R.drawable.passauth_success
+            "mrzerror", "nfcerror", "operatorrejected", "operatorunavailable" -> R.drawable.passauth_error
             "nfc" -> R.drawable.passauth_nfc
             else -> R.drawable.passauth_passport
         })
@@ -126,6 +133,10 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
             "nfcreading" -> R.string.modern_message_nfc_reading
             "nfcerror" -> R.string.modern_message_nfc_error
             "nfcdone" -> R.string.modern_message_nfc_done
+            "operatorpending" -> R.string.modern_message_operator_pending
+            "operatorapproved" -> R.string.modern_message_operator_approved
+            "operatorrejected" -> R.string.modern_message_operator_rejected
+            "operatorunavailable" -> R.string.modern_message_operator_unavailable
             else -> R.string.modern_message_idle
         })
         modernHint?.setText(when (stage) {
@@ -138,10 +149,15 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
             "nfcreading" -> R.string.modern_hint_nfc_reading
             "nfcerror" -> R.string.modern_hint_nfc_error
             "nfcdone" -> R.string.modern_hint_nfc_done
+            "operatorpending" -> R.string.modern_hint_operator_pending
+            "operatorapproved" -> R.string.modern_hint_operator_approved
+            "operatorrejected" -> R.string.modern_hint_operator_rejected
+            "operatorunavailable" -> R.string.modern_hint_operator_unavailable
             else -> R.string.modern_hint_idle
         })
         modernAction?.apply {
-            visibility = if (stage == "idle" || stage == "nfc" || stage == "nfcreading" || stage == "mrzprocessing" || stage == "nfcdone") View.GONE else View.VISIBLE
+            visibility = if (stage == "idle" || stage == "nfc" || stage == "nfcreading" || stage == "mrzprocessing" ||
+                stage == "nfcdone" || stage.startsWith("operator")) View.GONE else View.VISIBLE
             setText(when (stage) {
                 "mrzretry" -> R.string.action_retry
                 "mrzerror" -> R.string.action_retake_photo
@@ -487,6 +503,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
             appendLog("Ignored new session link while NFC reading is in progress.")
             return
         }
+        stopOperatorPolling()
         this.sessionId = null
         showModern("idle")
         appendLog("TEST SESSION TOKEN (UUID): $sessionId")
@@ -531,6 +548,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
             setStatus(R.string.reset_busy)
             return
         }
+        stopOperatorPolling()
         appendLog("Session reset requested by operator.")
         sessionId = null
         mrz = null
@@ -563,6 +581,69 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
             }
         } catch (e: Exception) {
             appendLog("Stage $stage upload failed: " + e.javaClass.simpleName)
+        }
+    }
+
+    private fun stopOperatorPolling() {
+        operatorPollingTask?.cancel(true)
+        operatorPollingTask = null
+    }
+
+    private fun waitForOperatorDecision(id: UUID) {
+        if (sessionId != id) return
+        main.post { if (sessionId == id) showModern("operatorpending") }
+        var connectionFailureLogged = false
+        while (sessionId == id && !Thread.currentThread().isInterrupted) {
+            try {
+                when (fetchOperatorDecision(id)) {
+                    "pending" -> Thread.sleep(2000)
+                    "approved" -> {
+                        main.post { if (sessionId == id) showModern("operatorapproved") }
+                        return
+                    }
+                    "rejected" -> {
+                        main.post { if (sessionId == id) showModern("operatorrejected") }
+                        return
+                    }
+                    "unavailable" -> {
+                        main.post { if (sessionId == id) showModern("operatorunavailable") }
+                        return
+                    }
+                    else -> throw IllegalStateException("The server returned an unknown operator decision.")
+                }
+                connectionFailureLogged = false
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+                return
+            } catch (e: Exception) {
+                if (!connectionFailureLogged) {
+                    appendLog("Operator decision check failed: " + e.javaClass.simpleName)
+                    connectionFailureLogged = true
+                }
+                try {
+                    Thread.sleep(2500)
+                } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    return
+                }
+            }
+        }
+    }
+
+    private fun fetchOperatorDecision(id: UUID): String {
+        val connection = URL(BuildConfig.PASSAUTH_BACKEND_URL +
+            "/api/sessions/$id/operator-decision").openConnection() as HttpURLConnection
+        try {
+            connection.requestMethod = "GET"
+            connection.connectTimeout = 10000
+            connection.readTimeout = 10000
+            val code = connection.responseCode
+            if (code == 404) return "unavailable"
+            if (code != 200) throw java.io.IOException("Operator decision HTTP $code")
+            val response = connection.inputStream.bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
+            return JSONObject(response).getString("status")
+        } finally {
+            connection.disconnect()
         }
     }
 
@@ -858,13 +939,20 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
                     }
                 )
                 appendLog("Passport read completed. Chip Authentication verified=$chipAuthenticationVerified")
-                main.post { resultView.show(document, portrait); showModern(if (chipAuthenticationVerified || chipAuthenticationUnavailable) "nfcdone" else "nfcerror") }
+                val operatorSessionId = sessionId.takeIf { chipAuthenticationVerified || chipAuthenticationUnavailable }
+                main.post {
+                    resultView.show(document, portrait)
+                    showModern(if (operatorSessionId != null) "operatorpending" else "nfcerror")
+                }
                 main.post {
                     when {
                         chipAuthenticationVerified -> setStatus(R.string.chip_auth_verified)
                         chipAuthenticationUnavailable -> setStatus(R.string.chip_auth_unavailable)
                         else -> setStatus(R.string.chip_auth_failed)
                     }
+                }
+                if (operatorSessionId != null) {
+                    operatorPollingTask = worker.submit { waitForOperatorDecision(operatorSessionId) }
                 }
             } catch (e: Throwable) {
                 reportStage("nfc", false, "Last step: $lastNfcStep\nChip reading error: ${e.javaClass.simpleName}: ${e.message ?: "no details"}")
@@ -877,6 +965,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
     }
 
     override fun onDestroy() {
+        stopOperatorPolling()
         worker.shutdown()
         diagnosticUploader.shutdown()
         super.onDestroy()

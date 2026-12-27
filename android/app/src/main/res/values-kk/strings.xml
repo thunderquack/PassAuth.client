@@ -14,6 +14,10 @@
     <string name="modern_title_nfc">Чип оқылуда</string>
     <string name="modern_title_nfc_error">Оқу үзілді</string>
     <string name="modern_title_nfc_done">Оқу аяқталды</string>
+    <string name="modern_title_operator_pending">Операторды күту</string>
+    <string name="modern_title_operator_approved">Жеке басы расталды</string>
+    <string name="modern_title_operator_rejected">Жеке басы расталмады</string>
+    <string name="modern_title_operator_unavailable">Сеанс қолжетімсіз</string>
     <string name="modern_message_idle">QR кодын сканерлеңіз</string>
     <string name="modern_message_start">Паспортты тексеруге болады</string>
     <string name="modern_message_mrz">Камераны паспортқа бағыттаңыз</string>
@@ -24,6 +28,10 @@
     <string name="modern_message_nfc_reading">Паспорт оқылуда…</string>
     <string name="modern_message_nfc_error">Чиппен байланыс үзілді</string>
     <string name="modern_message_nfc_done">Паспорт деректері оқылды</string>
+    <string name="modern_message_operator_pending">Паспорт оқылды</string>
+    <string name="modern_message_operator_approved">Оператор жеке басты растады</string>
+    <string name="modern_message_operator_rejected">Тексеру расталмады</string>
+    <string name="modern_message_operator_unavailable">Қорытынды нәтижені алу мүмкін болмады</string>
     <string name="modern_hint_idle">Жеке басты растау қызметі берген QR кодын сканерлеңіз.</string>
     <string name="modern_hint_start">Машина оқитын аймақты суретке түсіріп, паспорт чипін оқу үшін «Тексеруді бастау» түймесін басыңыз.</string>
     <string name="modern_hint_mrz">Машина оқитын аймақты жақтауға орналастырыңыз.</string>
@@ -34,6 +42,10 @@
     <string name="modern_hint_nfc_reading">Чип оқылып, тексерілуде. Паспортты қозғамаңыз.</string>
     <string name="modern_hint_nfc_error">Паспортты телефонға қайта жақындатыңыз. Жаңа фото қажет емес.</string>
     <string name="modern_hint_nfc_done">Оқу аяқталды. Нәтижелер серверде қолжетімді. Паспортты алуға болады.</string>
+    <string name="modern_hint_operator_pending">Оператор жеке басыңызды тексеріп жатыр. Бұл экранды ашық қалдырыңыз.</string>
+    <string name="modern_hint_operator_approved">Оператор жеке басыңызды растады. Қолданбаны жабуға болады.</string>
+    <string name="modern_hint_operator_rejected">Оператор паспорттағы фотосуреттің сізге тиесілі екенін растай алмады.</string>
+    <string name="modern_hint_operator_unavailable">Тексеру сеансының мерзімі аяқталды немесе ол қолжетімсіз.</string>
     <string name="modern_hint_default">Камера мен NFC қажет.</string>
     <string name="action_retry">Қайталау</string>
     <string name="action_retake_photo">Қайта фото түсіру</string>

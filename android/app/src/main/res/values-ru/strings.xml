@@ -14,6 +14,10 @@
     <string name="modern_title_nfc">Чтение чипа</string>
     <string name="modern_title_nfc_error">Чтение прервано</string>
     <string name="modern_title_nfc_done">Чтение завершено</string>
+    <string name="modern_title_operator_pending">Ожидание оператора</string>
+    <string name="modern_title_operator_approved">Личность подтверждена</string>
+    <string name="modern_title_operator_rejected">Личность не подтверждена</string>
+    <string name="modern_title_operator_unavailable">Сессия недоступна</string>
     <string name="modern_message_idle">Отсканируйте QR-код</string>
     <string name="modern_message_start">Паспорт готов к проверке</string>
     <string name="modern_message_mrz">Наведите камеру на паспорт</string>
@@ -24,6 +28,10 @@
     <string name="modern_message_nfc_reading">Чтение паспорта…</string>
     <string name="modern_message_nfc_error">Соединение с чипом потеряно</string>
     <string name="modern_message_nfc_done">Данные паспорта считаны</string>
+    <string name="modern_message_operator_pending">Паспорт считан</string>
+    <string name="modern_message_operator_approved">Оператор подтвердил личность</string>
+    <string name="modern_message_operator_rejected">Проверка не пройдена</string>
+    <string name="modern_message_operator_unavailable">Не удалось получить итоговый результат</string>
     <string name="modern_hint_idle">Отсканируйте QR-код, предоставленный службой идентификации.</string>
     <string name="modern_hint_start">Нажмите «Начать проверку», чтобы сфотографировать машиночитаемую зону и прочитать чип паспорта.</string>
     <string name="modern_hint_mrz">Расположите машиночитаемую зону в рамке.</string>
@@ -34,6 +42,10 @@
     <string name="modern_hint_nfc_reading">Идёт чтение и проверка чипа. Не убирайте паспорт.</string>
     <string name="modern_hint_nfc_error">Приложите паспорт ещё раз. Новое фото не требуется.</string>
     <string name="modern_hint_nfc_done">Чтение завершено. Результаты доступны на сервере. Паспорт можно убрать.</string>
+    <string name="modern_hint_operator_pending">Оператор проверяет вашу личность. Не закрывайте приложение.</string>
+    <string name="modern_hint_operator_approved">Оператор подтвердил вашу личность. Приложение можно закрыть.</string>
+    <string name="modern_hint_operator_rejected">Оператор не смог подтвердить, что фото в паспорте принадлежит вам.</string>
+    <string name="modern_hint_operator_unavailable">Сессия проверки истекла или больше недоступна.</string>
     <string name="modern_hint_default">Понадобятся камера и NFC.</string>
     <string name="action_retry">Повтор</string>
     <string name="action_retake_photo">Сфотографировать повторно</string>

@@ -14,6 +14,10 @@
     <string name="modern_title_nfc">Reading chip</string>
     <string name="modern_title_nfc_error">Reading interrupted</string>
     <string name="modern_title_nfc_done">Reading complete</string>
+    <string name="modern_title_operator_pending">Waiting for operator</string>
+    <string name="modern_title_operator_approved">Identity confirmed</string>
+    <string name="modern_title_operator_rejected">Identity not confirmed</string>
+    <string name="modern_title_operator_unavailable">Session unavailable</string>
     <string name="modern_message_idle">Scan the QR code</string>
     <string name="modern_message_start">Ready to verify your passport</string>
     <string name="modern_message_mrz">Point the camera at the passport</string>
@@ -24,6 +28,10 @@
     <string name="modern_message_nfc_reading">Reading passport…</string>
     <string name="modern_message_nfc_error">Connection to the chip was lost</string>
     <string name="modern_message_nfc_done">Passport data was read</string>
+    <string name="modern_message_operator_pending">Passport read complete</string>
+    <string name="modern_message_operator_approved">Operator confirmed identity</string>
+    <string name="modern_message_operator_rejected">Verification not approved</string>
+    <string name="modern_message_operator_unavailable">Could not get the final result</string>
     <string name="modern_hint_idle">Scan the QR code provided by the identity service.</string>
     <string name="modern_hint_start">Tap “Start verification” to photograph the MRZ and read the passport chip.</string>
     <string name="modern_hint_mrz">Place the machine-readable zone inside the frame.</string>
@@ -34,6 +42,10 @@
     <string name="modern_hint_nfc_reading">Reading and checking the chip. Keep the passport in place.</string>
     <string name="modern_hint_nfc_error">Hold the passport against the phone again. No new photo is needed.</string>
     <string name="modern_hint_nfc_done">Reading is complete. Results are available on the server. You can remove the passport.</string>
+    <string name="modern_hint_operator_pending">The operator is checking your identity. Keep this screen open.</string>
+    <string name="modern_hint_operator_approved">The operator confirmed your identity. You can close the app.</string>
+    <string name="modern_hint_operator_rejected">The operator could not confirm that the passport photo matches.</string>
+    <string name="modern_hint_operator_unavailable">The verification session expired or is no longer available.</string>
     <string name="modern_hint_default">You will need the camera and NFC.</string>
     <string name="action_retry">Retry</string>
     <string name="action_retake_photo">Take another photo</string>

@@ -22,6 +22,7 @@ PassAuth is a native Android electronic passport scanner and a planned internet-
 8. Do not claim passport verified without completing cryptographic verification.
 9. Never commit identity documents, keys or APK signing secrets.
 10. Prefer tests and incremental changes, and never deploy without explicit instruction.
+11. Do not prefix private field names with underscores; use camelCase names instead (for example, `refreshCancellation`).
 
 ## Current phase
 
