@@ -6,6 +6,7 @@
     <string name="language_german">Deutsch</string>
     <string name="language_kazakh">Қазақша</string>
     <string name="modern_title_idle">Подтверждение личности</string>
+    <string name="modern_title_start">Проверка паспорта</string>
     <string name="modern_title_mrz">Машиночитаемая зона</string>
     <string name="modern_title_mrz_processing">Обработка фотографии</string>
     <string name="modern_title_mrz_retry">Ошибка связи</string>
@@ -14,6 +15,7 @@
     <string name="modern_title_nfc_error">Чтение прервано</string>
     <string name="modern_title_nfc_done">Чтение завершено</string>
     <string name="modern_message_idle">Отсканируйте QR-код</string>
+    <string name="modern_message_start">Паспорт готов к проверке</string>
     <string name="modern_message_mrz">Наведите камеру на паспорт</string>
     <string name="modern_message_processing">Обработка…</string>
     <string name="modern_message_mrz_retry">Сервер не ответил</string>
@@ -23,6 +25,7 @@
     <string name="modern_message_nfc_error">Соединение с чипом потеряно</string>
     <string name="modern_message_nfc_done">Данные паспорта считаны</string>
     <string name="modern_hint_idle">Отсканируйте QR-код, предоставленный службой идентификации.</string>
+    <string name="modern_hint_start">Нажмите «Начать проверку», чтобы сфотографировать машиночитаемую зону и прочитать чип паспорта.</string>
     <string name="modern_hint_mrz">Расположите машиночитаемую зону в рамке.</string>
     <string name="modern_hint_processing">Распознаём машиночитаемую зону. Подождите.</string>
     <string name="modern_hint_mrz_retry">Фото сохранено. Нажмите «Повтор», чтобы отправить его ещё раз.</string>

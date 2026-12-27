@@ -6,6 +6,7 @@
     <string name="language_german">Deutsch</string>
     <string name="language_kazakh">Қазақша</string>
     <string name="modern_title_idle">Identitätsprüfung</string>
+    <string name="modern_title_start">Reisepassprüfung</string>
     <string name="modern_title_mrz">Maschinenlesbare Zone</string>
     <string name="modern_title_mrz_processing">Foto wird verarbeitet</string>
     <string name="modern_title_mrz_retry">Verbindungsfehler</string>
@@ -14,6 +15,7 @@
     <string name="modern_title_nfc_error">Lesen unterbrochen</string>
     <string name="modern_title_nfc_done">Lesen abgeschlossen</string>
     <string name="modern_message_idle">QR-Code scannen</string>
+    <string name="modern_message_start">Der Reisepass ist bereit zur Prüfung</string>
     <string name="modern_message_mrz">Kamera auf den Pass richten</string>
     <string name="modern_message_processing">Verarbeitung…</string>
     <string name="modern_message_mrz_retry">Server hat nicht geantwortet</string>
@@ -23,6 +25,7 @@
     <string name="modern_message_nfc_error">Verbindung zum Chip unterbrochen</string>
     <string name="modern_message_nfc_done">Passdaten wurden gelesen</string>
     <string name="modern_hint_idle">Scannen Sie den QR-Code des Identitätsdienstes.</string>
+    <string name="modern_hint_start">Tippen Sie auf „Prüfung starten“, um die MRZ zu fotografieren und den Passchip auszulesen.</string>
     <string name="modern_hint_mrz">Die maschinenlesbare Zone im Rahmen platzieren.</string>
     <string name="modern_hint_processing">Maschinenlesbare Zone wird erkannt. Bitte warten.</string>
     <string name="modern_hint_mrz_retry">Foto gespeichert. Tippen Sie auf Wiederholen, um es erneut zu senden.</string>

@@ -6,6 +6,7 @@
     <string name="language_german">Deutsch</string>
     <string name="language_kazakh">Қазақша</string>
     <string name="modern_title_idle">Жеке басты растау</string>
+    <string name="modern_title_start">Паспортты тексеру</string>
     <string name="modern_title_mrz">Машина оқитын аймақ</string>
     <string name="modern_title_mrz_processing">Фотосурет өңделуде</string>
     <string name="modern_title_mrz_retry">Байланыс қатесі</string>
@@ -14,6 +15,7 @@
     <string name="modern_title_nfc_error">Оқу үзілді</string>
     <string name="modern_title_nfc_done">Оқу аяқталды</string>
     <string name="modern_message_idle">QR кодын сканерлеңіз</string>
+    <string name="modern_message_start">Паспортты тексеруге болады</string>
     <string name="modern_message_mrz">Камераны паспортқа бағыттаңыз</string>
     <string name="modern_message_processing">Өңделуде…</string>
     <string name="modern_message_mrz_retry">Сервер жауап бермеді</string>
@@ -23,6 +25,7 @@
     <string name="modern_message_nfc_error">Чиппен байланыс үзілді</string>
     <string name="modern_message_nfc_done">Паспорт деректері оқылды</string>
     <string name="modern_hint_idle">Жеке басты растау қызметі берген QR кодын сканерлеңіз.</string>
+    <string name="modern_hint_start">Машина оқитын аймақты суретке түсіріп, паспорт чипін оқу үшін «Тексеруді бастау» түймесін басыңыз.</string>
     <string name="modern_hint_mrz">Машина оқитын аймақты жақтауға орналастырыңыз.</string>
     <string name="modern_hint_processing">Машина оқитын аймақ танылуда. Күте тұрыңыз.</string>
     <string name="modern_hint_mrz_retry">Фото сақталды. Қайта жіберу үшін «Қайталау» түймесін басыңыз.</string>

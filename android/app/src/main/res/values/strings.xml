@@ -6,6 +6,7 @@
     <string name="language_german">Deutsch</string>
     <string name="language_kazakh">Қазақша</string>
     <string name="modern_title_idle">Identity verification</string>
+    <string name="modern_title_start">Passport verification</string>
     <string name="modern_title_mrz">Machine-readable zone</string>
     <string name="modern_title_mrz_processing">Processing photo</string>
     <string name="modern_title_mrz_retry">Connection error</string>
@@ -14,6 +15,7 @@
     <string name="modern_title_nfc_error">Reading interrupted</string>
     <string name="modern_title_nfc_done">Reading complete</string>
     <string name="modern_message_idle">Scan the QR code</string>
+    <string name="modern_message_start">Ready to verify your passport</string>
     <string name="modern_message_mrz">Point the camera at the passport</string>
     <string name="modern_message_processing">Processing…</string>
     <string name="modern_message_mrz_retry">Server did not respond</string>
@@ -23,6 +25,7 @@
     <string name="modern_message_nfc_error">Connection to the chip was lost</string>
     <string name="modern_message_nfc_done">Passport data was read</string>
     <string name="modern_hint_idle">Scan the QR code provided by the identity service.</string>
+    <string name="modern_hint_start">Tap “Start verification” to photograph the MRZ and read the passport chip.</string>
     <string name="modern_hint_mrz">Place the machine-readable zone inside the frame.</string>
     <string name="modern_hint_processing">Recognizing the machine-readable zone. Please wait.</string>
     <string name="modern_hint_mrz_retry">Photo saved. Tap Retry to send it again.</string>

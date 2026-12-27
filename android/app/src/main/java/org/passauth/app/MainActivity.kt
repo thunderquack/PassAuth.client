@@ -98,6 +98,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
             return
         }
         modernTitle?.setText(when (stage) {
+            "start" -> R.string.modern_title_start
             "mrz" -> R.string.modern_title_mrz
             "mrzprocessing" -> R.string.modern_title_mrz_processing
             "mrzretry" -> R.string.modern_title_mrz_retry
@@ -116,6 +117,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
             else -> R.drawable.passauth_passport
         })
         modernMessage?.setText(when (stage) {
+            "start" -> R.string.modern_message_start
             "mrz" -> R.string.modern_message_mrz
             "mrzprocessing" -> R.string.modern_message_processing
             "mrzretry" -> R.string.modern_message_mrz_retry
@@ -127,6 +129,7 @@ class MainActivity : Activity(), NfcAdapter.ReaderCallback {
             else -> R.string.modern_message_idle
         })
         modernHint?.setText(when (stage) {
+            "start" -> R.string.modern_hint_start
             "mrz" -> R.string.modern_hint_mrz
             "mrzprocessing" -> R.string.modern_hint_processing
             "mrzretry" -> R.string.modern_hint_mrz_retry
