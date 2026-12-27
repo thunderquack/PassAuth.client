@@ -4,6 +4,7 @@
 
 The client relays Chip Authentication key-agreement and protected probe APDUs between the passport chip and `PassAuth.server`. The server manages verification sessions, performs Passive Authentication against imported ICAO CSCA certificates, and verifies the Chip Authentication response MAC.
 
+https://github.com/user-attachments/assets/17e0b7a4-f74d-44d9-b3f3-e9c149880807
 
 ## Chip Authentication
 
